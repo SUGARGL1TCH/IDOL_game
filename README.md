@@ -4,9 +4,9 @@ A browser-based entertainment-company management game. Build a label, sign talen
 train artists and — as the version roadmap unlocks — form groups, release music,
 promote, perform and win awards.
 
-**Current release: v0.1 — “Shell & Numbers”**
+**Current release: v0.2 — “Group & Release”**
 
-## What works in v0.1
+## What works in v0.2
 
 - React + TypeScript + Vite company creation flow
   - name, emblem preset, focus, genre, archetype, difficulty
@@ -14,13 +14,20 @@ promote, perform and win awards.
 - In-memory Fastify server (single shared demo save; restarting the server resets it)
 - Deterministic talent generation in `packages/game-core`
 - Hire artists (signing bonus + weekly salary), train one program per artist per week
-- Advance the week: salaries + facilities are deducted, stamina/morale update,
+- Form groups of 2–24 ungrouped artists
+  - chemistry from charisma, stat balance, traits and archetype
+  - group image, hype and fandom, plus member availability
+- Compose singles (1 week, 5,000–15,000 Cr) and albums (2 weeks, 20,000–60,000 Cr)
+  - producer tier and budget feed a server-side quality roll
+  - scheduled release resolves on the next weekly tick
+  - streams and revenue scale with quality, fandom, hype and release type
+- Advance the week: releases resolve, salaries + facilities are deducted, stamina/morale update,
   bankruptcy is declared after two consecutive negative weeks
 - Event Log showing the last 20 resolved events
 - All economy numbers live in `packages/game-core/src/balance.config.ts`
 - Vitest tests for game-core, Jest tests for the server
 
-## Run v0.1 locally
+## Run v0.2 locally
 
 Requirements: Node.js 20+ and npm 10+.
 
@@ -46,18 +53,19 @@ npm run build
 
 ```
 apps/web             React + Vite client
-apps/server          Fastify API (v0.1: in-memory)
+apps/server          Fastify API (in-memory until v0.6)
 packages/game-core   Pure game formulas + balance config + Vitest tests
 packages/shared-types  Serialisable client/server contracts
 ```
 
-## Playtest checklist (v0.1)
+## Playtest checklist (v0.2)
 
 1. Create a Normal company with 100,000 Cr.
-2. Hire 3 artists.
-3. Train each of them.
-4. Advance 5 weeks.
-5. Confirm cash has dropped and the Event Log shows hires, training and weekly upkeep.
+2. Hire at least 4 artists.
+3. Form a group and inspect its chemistry, hype and fandom.
+4. Compose a single and confirm it appears under Releases as scheduled.
+5. Advance one week and confirm the track releases with streams and revenue.
+6. Confirm cash changes by release revenue minus weekly upkeep.
 
 ## Roadmap
 

@@ -2,6 +2,28 @@
 
 All notable changes to Label Tycoon are documented here. Each playable release is tagged.
 
+## [v0.2] — 2026-12-08 — “Group & Release”
+
+### Added
+- Group formation API (`POST /api/groups`) with server-side validation:
+  2–24 unique members, no double-booking, uppercase/lowercase duplicate-name protection.
+- Chemistry formula driven by charisma, stat balance, traits, archetype and group size.
+  Group image, initial hype and fandom are also computed by pure game-core functions.
+- Release production API (`POST /api/releases`):
+  - singles and albums with configured budget ranges and production lead times
+  - producer tiers with skill and fee
+  - server-authoritative quality roll from producer skill, lineup vocal fit, budget,
+    chemistry and RNG
+- Weekly release resolution: streams, revenue, fandom/hype growth, reputation and morale.
+- React Groups panel, lineup builder modal, Studio composer modal and discography list.
+- Vitest suites for group formation and production economics; Jest store test for the
+  full form-group → compose → release tick loop.
+
+### Changed
+- Shared contracts now include `ReleaseView`, release types, statuses and input payloads.
+- Balance config expands with group, producer, release, stream and concept tuning.
+- The in-memory state now tracks groups and releases alongside members.
+
 ## [v0.1] — 2026-12-08 — “Shell & Numbers”
 
 ### Added

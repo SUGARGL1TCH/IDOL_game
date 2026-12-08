@@ -2,28 +2,42 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ARCHETYPE_LABELS,
   BALANCE,
+  CONCEPT_LABELS,
   DIFFICULTY_LABELS,
   FOCUS_LABELS,
   GENRE_LABELS,
+  PRODUCER_TIERS,
+  RELEASE_TYPE_LABELS,
   TRAINING_LABELS,
+  getProducerTier,
+  getReleaseTypeConfig,
   getTrainingQuote,
   overallRating,
+  productionCost,
+  projectedReleaseWeek,
   traitLabel,
 } from '@label/game-core';
 import {
   ARCHETYPES,
+  CONCEPTS,
   DIFFICULTIES,
   FOCUSES,
   GENRES,
   PROGRAMS,
+  RELEASE_TYPES,
   type Archetype,
   type CompanyCreateInput,
+  type Concept,
   type Difficulty,
   type Focus,
   type Genre,
+  type GroupView,
   type MemberView,
   type Program,
   type CompanyView,
+  type ReleaseInput,
+  type ReleaseType,
+  type ReleaseView,
 } from '@label/shared-types';
 import { useGameStore } from './store';
 
@@ -114,7 +128,7 @@ function CompanyCreation() {
           ))}
         </ol>
         <div className="version-stamp">
-          <span className="live-dot" /> v0.1 · Shell &amp; Numbers
+          <span className="live-dot" /> v0.2 · Group &amp; Release
         </div>
       </section>
 
@@ -229,10 +243,13 @@ function CompanyCreation() {
 }
 
 function Dashboard({ company }: { company: CompanyView }) {
-  const { state, busy, hire, train, advance, reset } = useGameStore();
+  const { state, busy, hire, train, createGroup, produceRelease, advance, reset } = useGameStore();
   const [trainingMember, setTrainingMember] = useState<MemberView | null>(null);
+  const [showGroupForm, setShowGroupForm] = useState(false);
+  const [studioGroup, setStudioGroup] = useState<GroupView | null>(null);
   const gameOver = state?.gameOver ?? false;
   const rosterFull = company.members.length >= BALANCE.company.rosterCap;
+  const ungroupedCount = company.members.filter((member) => member.groupId === null).length;
   const averageOverall = useMemo(
     () =>
       company.members.length
@@ -281,8 +298,8 @@ function Dashboard({ company }: { company: CompanyView }) {
               <h2>Your roster is {company.members.length ? 'taking shape.' : 'still empty.'}</h2>
               <p>
                 {company.members.length
-                  ? 'Keep energy high, build skills early, and protect the bank balance.'
-                  : 'Hire your first artists. In the next version they will form a group and hit the studio.'}
+                  ? 'Keep energy high, form a lineup, then turn studio time into streaming revenue.'
+                  : 'Hire your first artists. Two of them can form a group and enter the studio.'}
               </p>
             </div>
             <div className="welcome-actions">
@@ -377,16 +394,89 @@ function Dashboard({ company }: { company: CompanyView }) {
 
             <section className="panel tip-panel">
               <div className="panel-kicker">NEXT UP</div>
-              <h3>Group &amp; release</h3>
-              <p>v0.2 unlocks group chemistry, recording sessions and your first release cycle.</p>
+              <h3>Promotion channels</h3>
+              <p>v0.3 adds social campaigns, brand deals and paid stage performances.</p>
               <div className="roadmap-line">
                 <span className="done">Roster</span>
-                <span>Groups</span>
-                <span>Release</span>
+                <span className="done">Groups</span>
+                <span className="done">Release</span>
+                <span>Promotion</span>
                 <span>Awards</span>
               </div>
             </section>
           </aside>
+        </section>
+
+        <section className="groups-section">
+          <div className="panel groups-panel">
+            <div className="panel-heading">
+              <div>
+                <div className="panel-kicker">LINEUPS</div>
+                <h2>Groups</h2>
+              </div>
+              <div className="panel-heading-actions">
+                <span className="count-pill">{company.groups.length} formed</span>
+                <button
+                  type="button"
+                  className="small-btn"
+                  disabled={busy !== null || ungroupedCount < BALANCE.group.minMembers}
+                  onClick={() => setShowGroupForm(true)}
+                >
+                  + Form group
+                </button>
+              </div>
+            </div>
+            {company.groups.length === 0 ? (
+              <div className="empty-groups">
+                <div className="empty-icon">✦</div>
+                <h3>Build your first lineup</h3>
+                <p>
+                  Pick {BALANCE.group.minMembers}–{BALANCE.group.maxMembers} ungrouped artists. Their
+                  stats and traits determine chemistry, image and release quality.
+                </p>
+                <button
+                  type="button"
+                  className="primary-btn"
+                  disabled={busy !== null || ungroupedCount < BALANCE.group.minMembers}
+                  onClick={() => setShowGroupForm(true)}
+                >
+                  {ungroupedCount < BALANCE.group.minMembers
+                    ? `Hire ${BALANCE.group.minMembers - ungroupedCount} more artist${BALANCE.group.minMembers - ungroupedCount === 1 ? '' : 's'}`
+                    : 'Form a group'}
+                </button>
+              </div>
+            ) : (
+              <div className="group-grid">
+                {company.groups.map((group) => (
+                  <GroupCard
+                    key={group.id}
+                    group={group}
+                    company={company}
+                    busy={busy !== null}
+                    onCompose={() => setStudioGroup(group)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="panel releases-panel">
+            <div className="panel-heading">
+              <div>
+                <div className="panel-kicker">DISCOGRAPHY</div>
+                <h2>Releases</h2>
+              </div>
+              <button
+                type="button"
+                className="small-btn"
+                disabled={busy !== null || company.groups.length === 0}
+                onClick={() => setStudioGroup(company.groups[0] ?? null)}
+              >
+                + Compose
+              </button>
+            </div>
+            <ReleaseList company={company} />
+          </div>
         </section>
       </main>
 
@@ -400,6 +490,31 @@ function Dashboard({ company }: { company: CompanyView }) {
             setTrainingMember(null);
           }}
           busy={busy === `train:${trainingMember.id}`}
+        />
+      )}
+
+      {showGroupForm && (
+        <GroupFormModal
+          company={company}
+          onClose={() => setShowGroupForm(false)}
+          onCreate={async (name, memberIds) => {
+            await createGroup({ name, memberIds });
+            setShowGroupForm(false);
+          }}
+          busy={busy === 'group'}
+        />
+      )}
+
+      {studioGroup && (
+        <StudioModal
+          company={company}
+          initialGroup={studioGroup}
+          onClose={() => setStudioGroup(null)}
+          onProduce={async (input) => {
+            await produceRelease(input);
+            setStudioGroup(null);
+          }}
+          busy={busy === 'release'}
         />
       )}
 
@@ -489,6 +604,361 @@ function MemberCard({
         </button>
       </div>
     </article>
+  );
+}
+
+function GroupCard({
+  group,
+  company,
+  busy,
+  onCompose,
+}: {
+  group: GroupView;
+  company: CompanyView;
+  busy: boolean;
+  onCompose: () => void;
+}) {
+  const members = group.memberIds
+    .map((id) => company.members.find((member) => member.id === id))
+    .filter((member): member is MemberView => Boolean(member));
+  const average = members.length
+    ? Math.round(members.reduce((total, member) => total + overallRating(member.stats), 0) / members.length)
+    : 0;
+  return (
+    <article className="group-card">
+      <div className="group-top">
+        <div className="group-avatar">{group.name.charAt(0)}</div>
+        <div>
+          <h3>{group.name}</h3>
+          <span className="group-meta">{members.length} members · OVR {average} · Image {group.image}</span>
+        </div>
+        <button type="button" className="small-btn" onClick={onCompose} disabled={busy}>
+          Compose
+        </button>
+      </div>
+      <div className="group-meters">
+        <div className="group-meter">
+          <span>Chemistry</span>
+          <div className="meter-track"><i style={{ width: `${group.chemistry}%` }} /></div>
+          <strong>{group.chemistry}</strong>
+        </div>
+        <div className="group-meter">
+          <span>Hype</span>
+          <div className="meter-track hype"><i style={{ width: `${Math.min(100, group.hype)}%` }} /></div>
+          <strong>{formatNumber(group.hype)}</strong>
+        </div>
+        <div className="group-meter">
+          <span>Fandom</span>
+          <div className="meter-track fandom"><i style={{ width: `${Math.min(100, group.fandom / 2)}%` }} /></div>
+          <strong>{formatNumber(group.fandom)}</strong>
+        </div>
+      </div>
+      <div className="group-members">
+        {members.map((member) => (
+          <span key={member.id} className="member-chip">
+            <span>{member.name.charAt(0)}</span>
+            {member.name}
+          </span>
+        ))}
+      </div>
+    </article>
+  );
+}
+
+function ReleaseList({ company }: { company: CompanyView }) {
+  const releases = [...company.releases].sort((a, b) => {
+    if (a.status !== b.status) return a.status === 'SCHEDULED' ? -1 : 1;
+    return b.releaseWeek - a.releaseWeek;
+  });
+  if (releases.length === 0) {
+    return (
+      <div className="empty-releases">
+        <div className="empty-icon">◎</div>
+        <h3>No releases yet</h3>
+        <p>Form a group, then book studio time. Quality depends on skill, lineup fit, budget and chemistry.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="release-list">
+      {releases.map((release) => {
+        const group = company.groups.find((item) => item.id === release.groupId);
+        return (
+          <article className="release-card" key={release.id}>
+            <div className="release-cover">
+              <span>{release.type === 'ALBUM' ? 'LP' : 'SG'}</span>
+            </div>
+            <div className="release-body">
+              <div className="release-title-row">
+                <h3>“{release.title}”</h3>
+                <span className={`release-status ${release.status.toLowerCase()}`}>
+                  {release.status === 'SCHEDULED' ? `Drops wk ${release.releaseWeek}` : 'Released'}
+                </span>
+              </div>
+              <p className="release-sub">
+                {group?.name ?? 'Unknown group'} · {RELEASE_TYPE_LABELS[release.type]} ·{' '}
+                {GENRE_LABELS[release.genre]} · {CONCEPT_LABELS[release.concept]}
+              </p>
+              <div className="release-stats">
+                <span className="quality-chip">Q {release.quality}</span>
+                {release.status === 'RELEASED' ? (
+                  <>
+                    <span>{formatNumber(release.streams)} streams</span>
+                    <strong>{formatCr(release.revenue)}</strong>
+                  </>
+                ) : (
+                  <span>In production · {formatCr(release.budget)} spent</span>
+                )}
+              </div>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+function GroupFormModal({
+  company,
+  onClose,
+  onCreate,
+  busy,
+}: {
+  company: CompanyView;
+  onClose: () => void;
+  onCreate: (name: string, memberIds: string[]) => Promise<void>;
+  busy: boolean;
+}) {
+  const available = company.members.filter((member) => member.groupId === null);
+  const [name, setName] = useState('');
+  const [selected, setSelected] = useState<string[]>([]);
+  const toggle = (id: string) =>
+    setSelected((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+    );
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (selected.length < BALANCE.group.minMembers || busy) return;
+    void onCreate(name, selected);
+  };
+
+  return (
+    <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <div className="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="group-modal-title">
+        <button type="button" className="modal-close" onClick={onClose} aria-label="Close">×</button>
+        <div className="panel-kicker">LINEUP BUILDER</div>
+        <h2 id="group-modal-title">Form a group</h2>
+        <p className="muted">
+          Pick {BALANCE.group.minMembers}–{BALANCE.group.maxMembers} free artists. Balanced stats and
+          strong charisma raise chemistry.
+        </p>
+        <form onSubmit={submit} className="group-form">
+          <label className="field">
+            <span>Group name</span>
+            <input
+              value={name}
+              maxLength={BALANCE.group.nameMaxLength}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="e.g. Neon Halo"
+              required
+            />
+          </label>
+          <div className="select-bar">
+            <span>{selected.length} selected · {available.length} available</span>
+            <button
+              type="button"
+              className="small-btn"
+              onClick={() => setSelected(available.map((member) => member.id))}
+            >
+              Select all
+            </button>
+            <button type="button" className="small-btn" onClick={() => setSelected([])}>
+              Clear
+            </button>
+          </div>
+          <div className="lineup-grid">
+            {available.map((member) => {
+              const isSelected = selected.includes(member.id);
+              return (
+                <button
+                  type="button"
+                  key={member.id}
+                  className={`lineup-member ${isSelected ? 'selected' : ''}`}
+                  onClick={() => toggle(member.id)}
+                >
+                  <div className="avatar small">{member.name.charAt(0)}</div>
+                  <div>
+                    <strong>{member.name}</strong>
+                    <small>OVR {overallRating(member.stats)} · CHA {member.stats.charisma}</small>
+                  </div>
+                  <span className="check">{isSelected ? '✓' : '+'}</span>
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="submit"
+            className="primary-btn big"
+            disabled={busy || selected.length < BALANCE.group.minMembers || name.trim().length < 2}
+          >
+            {busy ? 'Signing the lineup…' : `Form group (${selected.length}/${BALANCE.group.maxMembers})`}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function StudioModal({
+  company,
+  initialGroup,
+  onClose,
+  onProduce,
+  busy,
+}: {
+  company: CompanyView;
+  initialGroup: GroupView;
+  onClose: () => void;
+  onProduce: (input: ReleaseInput) => Promise<void>;
+  busy: boolean;
+}) {
+  const [groupId, setGroupId] = useState(initialGroup.id);
+  const [type, setType] = useState<ReleaseType>('SINGLE');
+  const [title, setTitle] = useState('');
+  const [genre, setGenre] = useState<Genre>(company.genre);
+  const [concept, setConcept] = useState<Concept>('BRIGHT');
+  const [budget, setBudget] = useState<number>(BALANCE.production.types.SINGLE.defaultBudget);
+  const [producerLevel, setProducerLevel] = useState(2);
+  const group = company.groups.find((item) => item.id === groupId) ?? initialGroup;
+  const typeConfig = getReleaseTypeConfig(type);
+  const tier = getProducerTier(producerLevel);
+  let cost = budget + tier.fee;
+  try {
+    cost = productionCost(type, budget, producerLevel);
+  } catch {
+    // Keep the simple preview if the budget temporarily falls outside the range.
+  }
+  const canAfford = company.cash >= cost;
+
+  const changeType = (nextType: ReleaseType) => {
+    setType(nextType);
+    setBudget(getReleaseTypeConfig(nextType).defaultBudget);
+  };
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (busy || title.trim().length < 2 || !canAfford) return;
+    void onProduce({ groupId: group.id, title, type, genre, concept, budget, producerLevel });
+  };
+
+  return (
+    <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <div className="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="studio-title">
+        <button type="button" className="modal-close" onClick={onClose} aria-label="Close">×</button>
+        <div className="panel-kicker">STUDIO SESSION</div>
+        <h2 id="studio-title">Compose a release</h2>
+        <p className="muted">Quality is rolled server-side from producer skill, lineup fit, budget and chemistry.</p>
+        <form onSubmit={submit} className="studio-form">
+          <div className="two-col">
+            <label className="field">
+              <span>Group</span>
+              <select value={group.id} onChange={(event) => setGroupId(event.target.value)}>
+                {company.groups.map((item) => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Release title</span>
+              <input
+                value={title}
+                maxLength={BALANCE.production.titleMaxLength}
+                onChange={(event) => setTitle(event.target.value)}
+                placeholder="e.g. Afterglow"
+                required
+              />
+            </label>
+          </div>
+          <div className="release-type-row">
+            {RELEASE_TYPES.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={`release-type-choice ${type === item ? 'selected' : ''}`}
+                onClick={() => changeType(item)}
+              >
+                <strong>{RELEASE_TYPE_LABELS[item]}</strong>
+                <span>
+                  {getReleaseTypeConfig(item).productionWeeks} week
+                  {getReleaseTypeConfig(item).productionWeeks === 1 ? '' : 's'} ·{' '}
+                  {formatCr(getReleaseTypeConfig(item).minBudget)}–{formatCr(getReleaseTypeConfig(item).maxBudget)}
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="two-col">
+            <label className="field">
+              <span>Genre</span>
+              <select value={genre} onChange={(event) => setGenre(event.target.value as Genre)}>
+                {GENRES.map((item) => <option key={item} value={item}>{GENRE_LABELS[item]}</option>)}
+              </select>
+            </label>
+            <label className="field">
+              <span>Concept</span>
+              <select value={concept} onChange={(event) => setConcept(event.target.value as Concept)}>
+                {CONCEPTS.map((item) => <option key={item} value={item}>{CONCEPT_LABELS[item]}</option>)}
+              </select>
+            </label>
+          </div>
+          <label className="field budget-field">
+            <span>Production budget · {formatCr(budget)}</span>
+            <input
+              type="range"
+              min={typeConfig.minBudget}
+              max={typeConfig.maxBudget}
+              step={500}
+              value={budget}
+              onChange={(event) => setBudget(Number(event.target.value))}
+            />
+            <small>{formatCr(typeConfig.minBudget)} minimum · {formatCr(typeConfig.maxBudget)} maximum</small>
+          </label>
+          <label className="field">
+            <span>Producer</span>
+            <select
+              value={producerLevel}
+              onChange={(event) => setProducerLevel(Number(event.target.value))}
+            >
+              {PRODUCER_TIERS.map((item) => (
+                <option key={item.level} value={item.level}>
+                  {item.label} · skill {item.skill} · fee {formatCr(item.fee)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="studio-summary">
+            <div>
+              <span>Total cost</span>
+              <strong>{formatCr(cost)}</strong>
+            </div>
+            <div>
+              <span>Release week</span>
+              <strong>Week {projectedReleaseWeek(company.week, type)}</strong>
+            </div>
+            <div>
+              <span>Lineup chemistry</span>
+              <strong>{group.chemistry}</strong>
+            </div>
+            <div>
+              <span>Cash after</span>
+              <strong className={canAfford ? '' : 'text-danger'}>{formatCr(company.cash - cost)}</strong>
+            </div>
+          </div>
+          <button type="submit" className="primary-btn big" disabled={busy || title.trim().length < 2 || !canAfford}>
+            {busy ? 'Recording…' : canAfford ? `Record for ${formatCr(cost)}` : 'Not enough cash'}
+          </button>
+        </form>
+      </div>
+    </div>
   );
 }
 

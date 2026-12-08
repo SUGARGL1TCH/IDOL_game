@@ -3,10 +3,12 @@ import cors from '@fastify/cors';
 import { ZodError, z } from 'zod';
 import {
   ARCHETYPES,
+  CONCEPTS,
   DIFFICULTIES,
   FOCUSES,
   GENRES,
   PROGRAMS,
+  RELEASE_TYPES,
 } from '@label/shared-types';
 import { config, SERVER_VERSION } from './config';
 import { GameError } from './errors';
@@ -24,6 +26,21 @@ const companyInput = z.object({
 const trainInput = z.object({
   memberId: z.string().min(1),
   program: z.enum(PROGRAMS),
+});
+
+const groupInput = z.object({
+  name: z.string().min(2).max(30),
+  memberIds: z.array(z.string().min(1)).min(2).max(24),
+});
+
+const releaseInput = z.object({
+  groupId: z.string().min(1),
+  title: z.string().min(2),
+  type: z.enum(RELEASE_TYPES),
+  genre: z.enum(GENRES),
+  concept: z.enum(CONCEPTS),
+  budget: z.number().int().positive(),
+  producerLevel: z.number().int().min(1).max(5),
 });
 
 export function buildServer() {
@@ -59,6 +76,18 @@ export function buildServer() {
     return gameStore.getState();
   });
 
+  app.post('/api/groups', async (request) => {
+    const input = groupInput.parse(request.body);
+    gameStore.createGroup(input.name, input.memberIds);
+    return gameStore.getState();
+  });
+
+  app.post('/api/releases', async (request) => {
+    const input = releaseInput.parse(request.body);
+    gameStore.produceRelease(input);
+    return gameStore.getState();
+  });
+
   app.post('/api/advance', async () => {
     gameStore.advanceWeek();
     return gameStore.getState();
@@ -84,12 +113,13 @@ export function buildServer() {
         },
       });
     }
-    const statusCode = 'statusCode' in error && typeof error.statusCode === 'number' ? error.statusCode : 500;
+    const candidate = error as { statusCode?: unknown; code?: unknown; message?: unknown };
+    const statusCode = typeof candidate.statusCode === 'number' ? candidate.statusCode : 500;
     if (statusCode < 500) {
       return reply.status(statusCode).send({
         error: {
-          code: 'code' in error && typeof error.code === 'string' ? error.code : 'BAD_REQUEST',
-          message: error.message,
+          code: typeof candidate.code === 'string' ? candidate.code : 'BAD_REQUEST',
+          message: typeof candidate.message === 'string' ? candidate.message : 'Invalid request.',
         },
       });
     }

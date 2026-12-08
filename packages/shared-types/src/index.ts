@@ -21,6 +21,12 @@ export type Concept = (typeof CONCEPTS)[number];
 export const PROGRAMS = ['VOCAL', 'DANCE', 'RAP', 'VISUAL', 'CHARISMA'] as const;
 export type Program = (typeof PROGRAMS)[number];
 
+export const RELEASE_TYPES = ['SINGLE', 'ALBUM'] as const;
+export type ReleaseType = (typeof RELEASE_TYPES)[number];
+
+export const RELEASE_STATUSES = ['SCHEDULED', 'RELEASED'] as const;
+export type ReleaseStatus = (typeof RELEASE_STATUSES)[number];
+
 export type StatKey = 'vocal' | 'dance' | 'rap' | 'visual' | 'charisma';
 
 export interface Stats {
@@ -62,6 +68,22 @@ export interface SubUnit {
   memberIds: string[];
 }
 
+export interface ReleaseView {
+  id: string;
+  companyId: string;
+  groupId: string;
+  title: string;
+  type: ReleaseType;
+  genre: Genre;
+  concept: Concept;
+  quality: number;
+  budget: number;
+  releaseWeek: number;
+  streams: number;
+  revenue: number;
+  status: ReleaseStatus;
+}
+
 export interface CompanyView {
   id: string;
   name: string;
@@ -76,6 +98,22 @@ export interface CompanyView {
   bankruptWeeks: number;
   groups: GroupView[];
   members: MemberView[];
+  releases: ReleaseView[];
+}
+
+export interface GroupCreateInput {
+  name: string;
+  memberIds: string[];
+}
+
+export interface ReleaseInput {
+  groupId: string;
+  title: string;
+  type: ReleaseType;
+  genre: Genre;
+  concept: Concept;
+  budget: number;
+  producerLevel: number;
 }
 
 export interface EventLogEntry {

@@ -5,7 +5,7 @@
  */
 
 export const BALANCE = {
-  version: '0.1.0',
+  version: '0.2.0',
   currency: 'Cr',
 
   company: {
@@ -129,6 +129,96 @@ export const BALANCE = {
     moraleOnExhaustion: -3,
   },
 
+  group: {
+    minMembers: 2,
+    maxMembers: 24,
+    nameMaxLength: 30,
+    hypeStart: 8,
+    fandomStart: 3,
+    imageWeights: { visual: 0.6, charisma: 0.4 },
+    chemistry: {
+      base: 30,
+      charismaWeight: 0.28,
+      balanceWeight: 0.18,
+      perMemberOver: 7,
+      overPenalty: 2,
+      min: 10,
+      max: 98,
+    },
+  },
+
+  production: {
+    producerTiers: [
+      { level: 1, label: 'Bedroom producer', skill: 3, fee: 0 },
+      { level: 2, label: 'Rising producer', skill: 4, fee: 1_000 },
+      { level: 3, label: 'Studio pro', skill: 5, fee: 2_500 },
+      { level: 4, label: 'Hitmaker', skill: 6, fee: 4_500 },
+      { level: 5, label: 'Legend', skill: 8, fee: 7_000 },
+    ],
+    types: {
+      SINGLE: {
+        label: 'Single',
+        minBudget: 5_000,
+        maxBudget: 15_000,
+        defaultBudget: 9_000,
+        productionWeeks: 1,
+        streamMultiplier: 1,
+        revenuePerStream: 0.08,
+        qualityBonus: 0,
+      },
+      ALBUM: {
+        label: 'Album',
+        minBudget: 20_000,
+        maxBudget: 60_000,
+        defaultBudget: 32_000,
+        productionWeeks: 2,
+        streamMultiplier: 2.8,
+        revenuePerStream: 0.065,
+        qualityBonus: 4,
+      },
+    },
+    quality: {
+      base: 18,
+      skillWeight: 4.2,
+      budgetWeight: 22,
+      vocalFitWeight: 0.3,
+      chemistryWeight: 0.12,
+      rngSwing: 6,
+      min: 15,
+      max: 100,
+    },
+    streamFormula: {
+      base: 1_400,
+      fandomWeight: 120,
+      hypeWeight: 180,
+      rngSwing: 0.1,
+    },
+    release: {
+      fandomGainPerQuality: 0.22,
+      hypeGainPerQuality: 0.12,
+      reputationGainPerQuality: 0.035,
+      moraleGain: 2,
+    },
+    genreWeights: {
+      POP: { vocal: 0.25, dance: 0.25, rap: 0.05, visual: 0.25, charisma: 0.2 },
+      HIPHOP: { vocal: 0.1, dance: 0.2, rap: 0.45, visual: 0.1, charisma: 0.15 },
+      RNB: { vocal: 0.4, dance: 0.1, rap: 0.15, visual: 0.1, charisma: 0.25 },
+      ROCK: { vocal: 0.45, dance: 0.1, rap: 0.05, visual: 0.1, charisma: 0.3 },
+      EDM: { vocal: 0.15, dance: 0.4, rap: 0.05, visual: 0.2, charisma: 0.2 },
+      BALLAD: { vocal: 0.5, dance: 0.05, rap: 0.05, visual: 0.1, charisma: 0.3 },
+    },
+    titleMaxLength: 36,
+  },
+
+  concept: {
+    BRIGHT: { label: 'Bright' },
+    DARK: { label: 'Dark' },
+    RETRO: { label: 'Retro' },
+    FUTURISTIC: { label: 'Futuristic' },
+    EMOTIONAL: { label: 'Emotional' },
+    REBEL: { label: 'Rebel' },
+  },
+
   week: {
     moraleRecovery: 1,
     moralePenaltyWhenBroke: -4,
@@ -161,3 +251,13 @@ export const TRAINING_LABELS = Object.fromEntries(
     .filter(([, value]) => typeof value === 'object' && 'label' in value)
     .map(([key, value]) => [key, (value as { label: string }).label]),
 ) as Record<string, string>;
+
+export const CONCEPT_LABELS = Object.fromEntries(
+  Object.entries(BALANCE.concept).map(([key, value]) => [key, value.label]),
+) as Record<keyof typeof BALANCE.concept, string>;
+
+export const RELEASE_TYPE_LABELS = Object.fromEntries(
+  Object.entries(BALANCE.production.types).map(([key, value]) => [key, value.label]),
+) as Record<keyof typeof BALANCE.production.types, string>;
+
+export const PRODUCER_TIERS = BALANCE.production.producerTiers;

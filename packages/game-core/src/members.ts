@@ -222,14 +222,15 @@ export function chemistryFromMembers(
     (total, member) => total + traitModifier(member.traits, 'chemistryBonus'),
     0,
   );
+  const c = BALANCE.group.chemistry;
   const base =
-    30 +
-    avgCharisma * 0.28 +
-    (100 - spread) * 0.18 +
+    c.base +
+    avgCharisma * c.charismaWeight +
+    (100 - spread) * c.balanceWeight +
     traitBonus +
     BALANCE.archetype[archetype].chemistryBonus -
-    Math.max(0, members.length - 7) * 2;
-  return round(clamp(base, 10, 98));
+    Math.max(0, members.length - c.perMemberOver) * c.overPenalty;
+  return round(clamp(base, c.min, c.max));
 }
 
 /** Validate a user-entered company name. Returns a human-readable error or null. */

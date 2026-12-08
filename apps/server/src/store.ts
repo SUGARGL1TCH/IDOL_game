@@ -3,25 +3,40 @@ import type {
   CompanyCreateInput,
   CompanyView,
   EventLogEntry,
+  GroupView,
   MemberView,
   Program,
+  ReleaseInput,
+  ReleaseView,
   Stats,
   TalentCandidate,
 } from '@label/shared-types';
 import {
   BALANCE,
   applyTraining,
+  buildGroupChemistry,
   createRng,
   generateCandidatePool,
+  getProducerTier,
   getTrainingQuote,
+  groupImage,
+  productionCost,
+  projectedReleaseWeek,
+  resolveReleaseOutcome,
+  rollReleaseQuality,
   tickCompanyWeek,
   validateCompanyName,
+  validateGroupFormation,
+  validateReleaseBudget,
+  validateReleaseTitle,
 } from '@label/game-core';
 import { GameError } from './errors';
 import { SERVER_VERSION } from './config';
 
-interface StoredCompany extends Omit<CompanyView, 'members' | 'groups'> {
+interface StoredCompany extends Omit<CompanyView, 'members' | 'groups' | 'releases'> {
   members: MemberView[];
+  groups: GroupView[];
+  releases: ReleaseView[];
 }
 
 interface StoreState {
@@ -69,6 +84,8 @@ export class GameStore {
       week: 1,
       bankruptWeeks: 0,
       members: [],
+      groups: [],
+      releases: [],
     };
     this.state.company = company;
     this.addLog('company', `Founded ${company.name} with ${company.cash.toLocaleString()} Cr.`, now);
@@ -88,7 +105,7 @@ export class GameStore {
 
   hireRandomMember(): { company: CompanyView; hired: TalentCandidate } {
     const company = this.requireCompany();
-    if (this.state.gameOver) throw new GameError('GAME_OVER', 'The label is bankrupt.');
+    this.assertPlayable();
     if (company.members.length >= BALANCE.company.rosterCap) {
       throw new GameError('ROSTER_FULL', `Your roster is full (${BALANCE.company.rosterCap} members).`);
     }
@@ -123,7 +140,7 @@ export class GameStore {
 
   trainMember(memberId: string, program: Program): { company: CompanyView; message: string } {
     const company = this.requireCompany();
-    if (this.state.gameOver) throw new GameError('GAME_OVER', 'The label is bankrupt.');
+    this.assertPlayable();
     const member = company.members.find((item) => item.id === memberId);
     if (!member) throw new GameError('MEMBER_NOT_FOUND', 'Member not found.');
     if (member.lastTrainedWeek >= company.week) {
@@ -157,11 +174,115 @@ export class GameStore {
     return { company: this.toCompanyView(company), message };
   }
 
+  createGroup(name: string, memberIds: string[]): CompanyView {
+    const company = this.requireCompany();
+    this.assertPlayable();
+    const trimmedName = name.trim();
+    if (trimmedName.length < 2) throw new GameError('INVALID_GROUP_NAME', 'Group name must be at least 2 characters.');
+    if (trimmedName.length > BALANCE.group.nameMaxLength) {
+      throw new GameError(
+        'INVALID_GROUP_NAME',
+        `Group name must be ${BALANCE.group.nameMaxLength} characters or fewer.`,
+      );
+    }
+    if (company.groups.some((group) => group.name.toLowerCase() === trimmedName.toLowerCase())) {
+      throw new GameError('DUPLICATE_GROUP_NAME', 'A group with that name already exists.');
+    }
+
+    const error = validateGroupFormation({
+      memberIds,
+      roster: company.members,
+      archetype: company.archetype,
+    });
+    if (error) throw new GameError('INVALID_GROUP', error);
+
+    const members = memberIds.map((id) => company.members.find((member) => member.id === id)!);
+    const group: GroupView = {
+      id: randomUUID(),
+      companyId: company.id,
+      name: trimmedName,
+      memberIds,
+      chemistry: buildGroupChemistry(members, company.archetype),
+      hype: BALANCE.group.hypeStart,
+      fandom: BALANCE.group.fandomStart,
+      image: groupImage(members.map((member) => member.stats)),
+      subUnits: [],
+    };
+    for (const member of members) member.groupId = group.id;
+    company.groups.push(group);
+    this.addLog(
+      'group',
+      `Formed ${group.name} with ${members.length} members. Chemistry starts at ${group.chemistry}.`,
+    );
+    return this.toCompanyView(company);
+  }
+
+  produceRelease(input: ReleaseInput): { company: CompanyView; release: ReleaseView } {
+    const company = this.requireCompany();
+    this.assertPlayable();
+    const group = company.groups.find((item) => item.id === input.groupId);
+    if (!group) throw new GameError('GROUP_NOT_FOUND', 'Group not found.');
+    const titleError = validateReleaseTitle(input.title);
+    if (titleError) throw new GameError('INVALID_TITLE', titleError);
+    const budgetError = validateReleaseBudget(input.type, input.budget);
+    if (budgetError) throw new GameError('INVALID_BUDGET', budgetError);
+
+    const tier = getProducerTier(input.producerLevel);
+    const cost = productionCost(input.type, input.budget, input.producerLevel);
+    if (company.cash < cost) {
+      throw new GameError(
+        'INSUFFICIENT_FUNDS',
+        `Production costs ${cost.toLocaleString()} Cr but you only have ${company.cash.toLocaleString()} Cr.`,
+      );
+    }
+
+    const members = company.members.filter((member) => member.groupId === group.id);
+    const groupStats = averageStats(members.map((member) => member.stats));
+    const quality = rollReleaseQuality(
+      {
+        type: input.type,
+        budget: input.budget,
+        producerLevel: input.producerLevel,
+        groupStats,
+        chemistry: group.chemistry,
+        genre: input.genre,
+        focus: company.focus,
+        concept: input.concept,
+      },
+      createRng(`${company.id}:release:${group.id}:${company.week}:${input.title}:${randomUUID()}`),
+    );
+
+    company.cash -= cost;
+    const release: ReleaseView = {
+      id: randomUUID(),
+      companyId: company.id,
+      groupId: group.id,
+      title: input.title.trim(),
+      type: input.type,
+      genre: input.genre,
+      concept: input.concept,
+      quality: quality.quality,
+      budget: cost,
+      releaseWeek: projectedReleaseWeek(company.week, input.type),
+      streams: 0,
+      revenue: 0,
+      status: 'SCHEDULED',
+    };
+    company.releases.push(release);
+    this.addLog(
+      'release',
+      `${group.name} finished recording “${release.title}” (${release.quality} quality, ${tier.label}) for ${cost.toLocaleString()} Cr. Drops week ${release.releaseWeek}.`,
+    );
+    return { company: this.toCompanyView(company), release };
+  }
+
   advanceWeek(): { company: CompanyView; message: string; gameOver: boolean } {
     const company = this.requireCompany();
     if (this.state.gameOver) throw new GameError('GAME_OVER', 'The label is bankrupt. Reset to play again.');
 
     const currentWeek = company.week;
+    this.resolveDueReleases(company, currentWeek);
+
     const result = tickCompanyWeek(
       {
         cash: company.cash,
@@ -197,6 +318,39 @@ export class GameStore {
     };
   }
 
+  private resolveDueReleases(company: StoredCompany, currentWeek: number): void {
+    const due = company.releases.filter(
+      (release) => release.status === 'SCHEDULED' && release.releaseWeek <= currentWeek + 1,
+    );
+    for (const release of due) {
+      const group = company.groups.find((item) => item.id === release.groupId);
+      if (!group) {
+        release.status = 'RELEASED';
+        continue;
+      }
+      const outcome = resolveReleaseOutcome(
+        { release, group },
+        createRng(`${company.id}:release-outcome:${release.id}`),
+      );
+      release.status = 'RELEASED';
+      release.streams = outcome.streams;
+      release.revenue = outcome.revenue;
+      group.fandom += outcome.fandomGain;
+      group.hype = Math.min(100, group.hype + outcome.hypeGain);
+      company.cash += outcome.revenue;
+      company.reputation = Math.round((company.reputation + outcome.reputationGain) * 100) / 100;
+      for (const member of company.members) {
+        if (member.groupId === group.id) {
+          member.morale = Math.min(100, member.morale + outcome.moraleGain);
+        }
+      }
+      this.addLog(
+        'release',
+        `“${release.title}” by ${group.name} released: ${outcome.streams.toLocaleString()} streams, ${outcome.revenue.toLocaleString()} Cr revenue.`,
+      );
+    }
+  }
+
   private calculateUpkeep(company: StoredCompany): number {
     return (
       BALANCE.company.facilityCostPerWeek +
@@ -218,6 +372,10 @@ export class GameStore {
       groupId: null,
       lastTrainedWeek: week - 1,
     };
+  }
+
+  private assertPlayable(): void {
+    if (this.state.gameOver) throw new GameError('GAME_OVER', 'The label is bankrupt.');
   }
 
   private requireCompany(): StoredCompany {
@@ -246,13 +404,35 @@ export class GameStore {
         stats: { ...member.stats },
         traits: [...member.traits],
       })),
-      groups: [],
+      groups: company.groups.map((group) => ({ ...group, memberIds: [...group.memberIds], subUnits: [...group.subUnits] })),
+      releases: company.releases.map((release) => ({ ...release })),
     };
   }
 }
 
 function statLabel(stat: string): string {
   return stat.charAt(0).toUpperCase() + stat.slice(1);
+}
+
+function averageStats(stats: Stats[]): Stats {
+  if (stats.length === 0) return { vocal: 0, dance: 0, rap: 0, visual: 0, charisma: 0 };
+  const total = stats.reduce(
+    (sum, item) => ({
+      vocal: sum.vocal + item.vocal,
+      dance: sum.dance + item.dance,
+      rap: sum.rap + item.rap,
+      visual: sum.visual + item.visual,
+      charisma: sum.charisma + item.charisma,
+    }),
+    { vocal: 0, dance: 0, rap: 0, visual: 0, charisma: 0 },
+  );
+  return {
+    vocal: Math.round(total.vocal / stats.length),
+    dance: Math.round(total.dance / stats.length),
+    rap: Math.round(total.rap / stats.length),
+    visual: Math.round(total.visual / stats.length),
+    charisma: Math.round(total.charisma / stats.length),
+  };
 }
 
 export const gameStore = new GameStore();

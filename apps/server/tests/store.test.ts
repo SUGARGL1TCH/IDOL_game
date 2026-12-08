@@ -49,4 +49,37 @@ describe('in-memory game store', () => {
     store.createCompany(companyInput);
     expect(() => store.createCompany(companyInput)).toThrow('already exists');
   });
+
+  it('forms a group and releases a single on the next weekly tick', () => {
+    const store = new GameStore();
+    store.createCompany(companyInput);
+    const first = store.hireRandomMember();
+    store.hireRandomMember();
+    const memberIds = store.getState().company!.members.map((member) => member.id);
+    const grouped = store.createGroup('Nova', memberIds);
+    expect(grouped.groups).toHaveLength(1);
+    expect(grouped.groups[0]!.chemistry).toBeGreaterThan(0);
+    expect(grouped.members.every((member) => member.groupId === grouped.groups[0]!.id)).toBe(true);
+
+    const group = grouped.groups[0]!;
+    const produced = store.produceRelease({
+      groupId: group.id,
+      title: 'First Light',
+      type: 'SINGLE',
+      genre: 'POP',
+      concept: 'BRIGHT',
+      budget: 9_000,
+      producerLevel: 2,
+    });
+    expect(produced.release.status).toBe('SCHEDULED');
+    expect(produced.release.releaseWeek).toBe(2);
+    expect(produced.company.cash).toBeLessThan(first.company.cash);
+
+    const advanced = store.advanceWeek();
+    const released = advanced.company.releases[0]!;
+    expect(released.status).toBe('RELEASED');
+    expect(released.streams).toBeGreaterThan(0);
+    expect(released.revenue).toBeGreaterThan(0);
+    expect(advanced.company.groups[0]!.fandom).toBeGreaterThan(3);
+  });
 });
