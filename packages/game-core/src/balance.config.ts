@@ -5,7 +5,7 @@
  */
 
 export const BALANCE = {
-  version: '0.5.0',
+  version: '0.6.0',
   currency: 'Cr',
 
   company: {
@@ -381,6 +381,18 @@ export const BALANCE = {
       rewardRngSwing: 0.15,
       missedMoralePenalty: 5,
     },
+  },
+
+  ai: {
+    baseIncome: 2_500,
+    incomePerReputation: 70,
+    incomePerHype: 14,
+    operatingCost: 3_500,
+    baseReputationGain: 0.25,
+    releaseEveryWeeks: 3,
+    promotionHypeMin: 1,
+    promotionHypeMax: 4,
+    releaseBudget: 9_000,
   },
 
   awards: {

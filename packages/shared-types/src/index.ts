@@ -253,8 +253,44 @@ export interface AwardShowView {
   categories: AwardCategoryView[];
 }
 
+export interface AuthUser {
+  id: string;
+  email: string | null;
+  displayName: string;
+  isGuest: boolean;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: AuthUser;
+}
+
+export interface WorldSummaryView {
+  id: string;
+  name: string;
+  inviteCode: string;
+  currentWeek: number;
+  isPublic: boolean;
+  maxCompanies: number;
+}
+
+export interface RivalCompanyView {
+  id: string;
+  name: string;
+  emblem: string;
+  reputation: number;
+  cash: number;
+  groupCount: number;
+  topGroupName: string | null;
+  topGroupHype: number;
+  topGroupFandom: number;
+  isAI: boolean;
+}
+
 export interface GameStateView {
   company: CompanyView | null;
+  world: WorldSummaryView | null;
+  rivals: RivalCompanyView[];
   eventLog: EventLogEntry[];
   awards: AwardShowView[];
   upkeep: number;

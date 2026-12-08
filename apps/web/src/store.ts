@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import type {
+  AuthResponse,
+  AuthUser,
   BrandOfferView,
   CompanyCreateInput,
   GameStateView,
@@ -9,13 +11,20 @@ import type {
   ReleaseInput,
   ScheduleBookingInput,
 } from '@label/shared-types';
-import { apiRequest, ApiError } from './api';
+import { apiRequest, ApiError, getToken, setToken } from './api';
 
 interface GameStore {
   state: GameStateView | null;
+  user: AuthUser | null;
   loading: boolean;
+  authBusy: boolean;
   busy: string | null;
   error: string | null;
+  init: () => Promise<void>;
+  login: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string, displayName: string) => Promise<void>;
+  continueAsGuest: (displayName?: string) => Promise<void>;
+  logout: () => Promise<void>;
   load: () => Promise<void>;
   createCompany: (input: CompanyCreateInput) => Promise<void>;
   hire: () => Promise<void>;
@@ -42,7 +51,7 @@ async function run(
   set({ busy, error: null });
   try {
     const state = await task();
-    set({ state, busy: null });
+    set({ state, busy: null, loading: false });
   } catch (error) {
     set({
       busy: null,
@@ -51,23 +60,101 @@ async function run(
   }
 }
 
+function errorMessage(error: unknown): string {
+  return error instanceof ApiError ? error.message : 'Unexpected error.';
+}
+
 export const useGameStore = create<GameStore>((set) => ({
   state: null,
+  user: null,
   loading: true,
+  authBusy: false,
   busy: null,
   error: null,
+
+  init: async () => {
+    set({ loading: true });
+    const token = getToken();
+    if (!token) {
+      set({ loading: false, user: null, state: null });
+      return;
+    }
+    try {
+      const me = await apiRequest<{ user: AuthUser }>('/api/auth/me');
+      const state = await apiRequest<GameStateView>('/api/state');
+      set({ user: me.user, state, loading: false });
+    } catch (error) {
+      setToken(null);
+      set({
+        user: null,
+        state: null,
+        loading: false,
+        error: error instanceof ApiError && error.status === 401 ? null : errorMessage(error),
+      });
+    }
+  },
+
+  login: async (email, password) => {
+    set({ authBusy: true, error: null });
+    try {
+      const auth = await apiRequest<AuthResponse>('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      });
+      setToken(auth.token);
+      const state = await apiRequest<GameStateView>('/api/state');
+      set({ user: auth.user, state, loading: false, authBusy: false });
+    } catch (error) {
+      set({ authBusy: false, error: errorMessage(error) });
+    }
+  },
+
+  register: async (email, password, displayName) => {
+    set({ authBusy: true, error: null });
+    try {
+      const auth = await apiRequest<AuthResponse>('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({ email, password, displayName }),
+      });
+      setToken(auth.token);
+      const state = await apiRequest<GameStateView>('/api/state');
+      set({ user: auth.user, state, loading: false, authBusy: false });
+    } catch (error) {
+      set({ authBusy: false, error: errorMessage(error) });
+    }
+  },
+
+  continueAsGuest: async (displayName) => {
+    set({ authBusy: true, error: null });
+    try {
+      const auth = await apiRequest<AuthResponse>('/api/auth/guest', {
+        method: 'POST',
+        body: JSON.stringify({ displayName }),
+      });
+      setToken(auth.token);
+      const state = await apiRequest<GameStateView>('/api/state');
+      set({ user: auth.user, state, loading: false, authBusy: false });
+    } catch (error) {
+      set({ authBusy: false, error: errorMessage(error) });
+    }
+  },
+
+  logout: async () => {
+    void apiRequest('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
+    setToken(null);
+    set({ user: null, state: null, busy: null, error: null, loading: false });
+  },
+
   load: async () => {
     set({ loading: true });
     try {
       const state = await apiRequest<GameStateView>('/api/state');
       set({ state, loading: false });
     } catch (error) {
-      set({
-        loading: false,
-        error: error instanceof ApiError ? error.message : 'Could not load the game.',
-      });
+      set({ loading: false, error: errorMessage(error) });
     }
   },
+
   createCompany: (input) =>
     run(
       set,
@@ -78,7 +165,9 @@ export const useGameStore = create<GameStore>((set) => ({
         }),
       'create',
     ),
+
   hire: () => run(set, () => apiRequest<GameStateView>('/api/hire', { method: 'POST' }), 'hire'),
+
   train: (memberId, program) =>
     run(
       set,
@@ -89,6 +178,7 @@ export const useGameStore = create<GameStore>((set) => ({
         }),
       `train:${memberId}`,
     ),
+
   createGroup: (input) =>
     run(
       set,
@@ -99,6 +189,7 @@ export const useGameStore = create<GameStore>((set) => ({
         }),
       'group',
     ),
+
   produceRelease: (input) =>
     run(
       set,
@@ -109,6 +200,7 @@ export const useGameStore = create<GameStore>((set) => ({
         }),
       'release',
     ),
+
   promote: (groupId, spend) =>
     run(
       set,
@@ -119,6 +211,7 @@ export const useGameStore = create<GameStore>((set) => ({
         }),
       'promote',
     ),
+
   fetchBrandOffers: async (groupId) => {
     try {
       const result = await apiRequest<{ offers: BrandOfferView[] }>(
@@ -126,12 +219,11 @@ export const useGameStore = create<GameStore>((set) => ({
       );
       return result.offers;
     } catch (error) {
-      set({
-        error: error instanceof ApiError ? error.message : 'Could not load brand offers.',
-      });
+      set({ error: errorMessage(error) });
       return [];
     }
   },
+
   acceptBrandDeal: (groupId, offerId) =>
     run(
       set,
@@ -142,6 +234,7 @@ export const useGameStore = create<GameStore>((set) => ({
         }),
       'brandDeal',
     ),
+
   bookPerformance: (groupId, venue) =>
     run(
       set,
@@ -152,6 +245,7 @@ export const useGameStore = create<GameStore>((set) => ({
         }),
       'performance',
     ),
+
   bookScheduleEvent: (input) =>
     run(
       set,
@@ -162,6 +256,7 @@ export const useGameStore = create<GameStore>((set) => ({
         }),
       'schedule',
     ),
+
   cancelScheduleEvent: (eventId) =>
     run(
       set,
@@ -171,6 +266,7 @@ export const useGameStore = create<GameStore>((set) => ({
         }),
       'cancelEvent',
     ),
+
   autoSchedule: (groupId, weeks) =>
     run(
       set,
@@ -181,7 +277,15 @@ export const useGameStore = create<GameStore>((set) => ({
         }),
       'autoSchedule',
     ),
+
   advance: () => run(set, () => apiRequest<GameStateView>('/api/advance', { method: 'POST' }), 'advance'),
+
   reset: () => run(set, () => apiRequest<GameStateView>('/api/reset', { method: 'POST' }), 'reset'),
+
   clearError: () => set({ error: null }),
 }));
+
+// Helpful for components that need to know whether a user is currently authenticated.
+export function isAuthenticated(): boolean {
+  return Boolean(useGameStore.getState().user);
+}

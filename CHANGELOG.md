@@ -2,6 +2,31 @@
 
 All notable changes to Label Tycoon are documented here. Each playable release is tagged.
 
+## [v0.6] — 2026-12-08 — “Persistence & Rival AI”
+
+### Added
+- Prisma ORM + PostgreSQL persistence with a normalized schema:
+  users, worlds, memberships, companies, members, groups, releases, schedule events,
+  brand deals, award shows, market trends, action usage and event logs.
+- Email/password auth using bcrypt + JWT, plus one-click guest accounts.
+- Persistent client sessions (localStorage JWT) with sign-in, sign-up, guest and logout.
+- Three rival AI labels created for each new world and in the seed:
+  Velvet Riot, Static Bloom and Midnight Arc.
+- Pure rival AI policy in `game-core`:
+  weekly income, promotion, hype decay, release cadence and quality rolls.
+- World-wide tick now resolves player events, rival actions, awards and persistence together.
+- Rival labels are eligible for award nominations and wins.
+- Label standings panel and cloud-save / user indicators in the UI.
+- Seed script with demo login, demo company, released single, scheduled events and rivals.
+- Prisma db scripts (`db:generate`, `db:push`, `db:seed`) and demo credentials in README.
+- Jest auth helper tests; Vitest rival AI tests.
+
+### Changed
+- Replaced the single in-memory game store with an authoritative PostgreSQL-backed service.
+- All routes except registration/login/guest now require `Authorization: Bearer <JWT>`.
+- The client sends the bearer token and restores the session on reload.
+- Version stamps move to v0.6.
+
 ## [v0.5] — 2026-12-08 — “Awards Season”
 
 ### Added

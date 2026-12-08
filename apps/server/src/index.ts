@@ -1,5 +1,7 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
+import jwt from '@fastify/jwt';
+import { Prisma } from '@prisma/client';
 import { ZodError, z } from 'zod';
 import {
   ARCHETYPES,
@@ -13,8 +15,17 @@ import {
   SCHEDULE_EVENT_TYPES,
 } from '@label/shared-types';
 import { config, SERVER_VERSION } from './config';
+import { prisma } from './db';
+import {
+  currentUserId,
+  generateGuestName,
+  hashPassword,
+  requireAuth,
+  toAuthUser,
+  verifyPassword,
+} from './auth';
 import { GameError } from './errors';
-import { gameStore } from './store';
+import { gameService } from './services/game-service';
 
 const companyInput = z.object({
   name: z.string(),
@@ -71,6 +82,21 @@ const autoScheduleInput = z.object({
   weeks: z.number().int().min(1).max(8),
 });
 
+const registerInput = z.object({
+  email: z.string().email(),
+  password: z.string().min(6).max(128),
+  displayName: z.string().min(2).max(32),
+});
+
+const loginInput = z.object({
+  email: z.string().email(),
+  password: z.string().min(1),
+});
+
+const guestInput = z.object({
+  displayName: z.string().min(2).max(32).optional(),
+});
+
 export function buildServer() {
   const app = Fastify({ logger: true });
 
@@ -79,93 +105,139 @@ export function buildServer() {
     credentials: true,
   });
 
+  app.register(jwt, {
+    secret: config.jwtSecret,
+    sign: { expiresIn: config.jwtExpiresIn },
+  });
+
   app.get('/api/health', async () => ({
     ok: true,
     version: SERVER_VERSION,
-    storage: 'memory',
+    storage: 'postgres',
   }));
 
-  app.get('/api/state', async () => gameStore.getState());
+  app.post('/api/auth/register', async (request, reply) => {
+    const input = registerInput.parse(request.body);
+    const existing = await prisma.user.findUnique({ where: { email: input.email.toLowerCase() } });
+    if (existing) {
+      throw new GameError('EMAIL_TAKEN', 'An account with that email already exists.', 409);
+    }
+    const user = await prisma.user.create({
+      data: {
+        email: input.email.toLowerCase(),
+        passwordHash: await hashPassword(input.password),
+        displayName: input.displayName.trim(),
+        isGuest: false,
+      },
+    });
+    const token = app.jwt.sign({ sub: user.id, guest: false });
+    return { token, user: toAuthUser(user) };
+  });
 
-  app.post('/api/company', async (request) => {
+  app.post('/api/auth/login', async (request) => {
+    const input = loginInput.parse(request.body);
+    const user = await prisma.user.findUnique({ where: { email: input.email.toLowerCase() } });
+    if (!user || !user.passwordHash || !(await verifyPassword(input.password, user.passwordHash))) {
+      throw new GameError('INVALID_CREDENTIALS', 'Email or password is incorrect.', 401);
+    }
+    const token = app.jwt.sign({ sub: user.id, guest: user.isGuest });
+    return { token, user: toAuthUser(user) };
+  });
+
+  app.post('/api/auth/guest', async (request) => {
+    const input = guestInput.parse(request.body ?? {});
+    const user = await prisma.user.create({
+      data: {
+        displayName: input.displayName?.trim() || generateGuestName(),
+        isGuest: true,
+      },
+    });
+    const token = app.jwt.sign({ sub: user.id, guest: true });
+    return { token, user: toAuthUser(user) };
+  });
+
+  app.get('/api/auth/me', { preHandler: requireAuth }, async (request) => {
+    const user = await prisma.user.findUnique({ where: { id: currentUserId(request) } });
+    if (!user) throw new GameError('USER_NOT_FOUND', 'User not found.', 404);
+    return { user: toAuthUser(user) };
+  });
+
+  app.post('/api/auth/logout', async () => ({ ok: true }));
+
+  app.get('/api/state', { preHandler: requireAuth }, async (request) =>
+    gameService.getState(currentUserId(request)),
+  );
+
+  app.post('/api/company', { preHandler: requireAuth }, async (request) => {
     const input = companyInput.parse(request.body);
-    gameStore.createCompany(input);
-    return gameStore.getState();
+    return gameService.createCompany(currentUserId(request), input);
   });
 
-  app.post('/api/hire', async () => {
-    gameStore.hireRandomMember();
-    return gameStore.getState();
-  });
+  app.post('/api/hire', { preHandler: requireAuth }, async (request) =>
+    gameService.hire(currentUserId(request)),
+  );
 
-  app.post('/api/train', async (request) => {
+  app.post('/api/train', { preHandler: requireAuth }, async (request) => {
     const input = trainInput.parse(request.body);
-    gameStore.trainMember(input.memberId, input.program);
-    return gameStore.getState();
+    return gameService.train(currentUserId(request), input.memberId, input.program);
   });
 
-  app.post('/api/groups', async (request) => {
+  app.post('/api/groups', { preHandler: requireAuth }, async (request) => {
     const input = groupInput.parse(request.body);
-    gameStore.createGroup(input.name, input.memberIds);
-    return gameStore.getState();
+    return gameService.createGroup(currentUserId(request), input);
   });
 
-  app.post('/api/releases', async (request) => {
+  app.post('/api/releases', { preHandler: requireAuth }, async (request) => {
     const input = releaseInput.parse(request.body);
-    gameStore.produceRelease(input);
-    return gameStore.getState();
+    return gameService.produceRelease(currentUserId(request), input);
   });
 
-  app.post('/api/promote', async (request) => {
+  app.post('/api/promote', { preHandler: requireAuth }, async (request) => {
     const input = promoteInput.parse(request.body);
-    gameStore.socialPromote(input.groupId, input.spend);
-    return gameStore.getState();
+    return gameService.socialPromote(currentUserId(request), input.groupId, input.spend);
   });
 
-  app.get('/api/brand-offers', async (request) => {
+  app.get('/api/brand-offers', { preHandler: requireAuth }, async (request) => {
     const query = z.object({ groupId: z.string().min(1) }).parse(request.query);
-    return { offers: gameStore.getBrandOffers(query.groupId) };
+    return { offers: await gameService.getBrandOffers(currentUserId(request), query.groupId) };
   });
 
-  app.post('/api/brand-deals', async (request) => {
+  app.post('/api/brand-deals', { preHandler: requireAuth }, async (request) => {
     const input = brandDealInput.parse(request.body);
-    gameStore.acceptBrandDeal(input.groupId, input.offerId);
-    return gameStore.getState();
+    return gameService.acceptBrandDeal(currentUserId(request), input.groupId, input.offerId);
   });
 
-  app.post('/api/performances', async (request) => {
+  app.post('/api/performances', { preHandler: requireAuth }, async (request) => {
     const input = performanceInput.parse(request.body);
-    gameStore.bookPerformance(input.groupId, input.venue);
-    return gameStore.getState();
+    return gameService.bookPerformance(currentUserId(request), input.groupId, input.venue);
   });
 
-  app.post('/api/schedule', async (request) => {
+  app.post('/api/schedule', { preHandler: requireAuth }, async (request) => {
     const input = scheduleInput.parse(request.body);
-    gameStore.bookScheduleEvent(input);
-    return gameStore.getState();
+    return gameService.bookScheduleEvent(currentUserId(request), input);
   });
 
-  app.delete('/api/schedule/:id', async (request) => {
+  app.delete('/api/schedule/:id', { preHandler: requireAuth }, async (request) => {
     const params = z.object({ id: z.string().min(1) }).parse(request.params);
-    gameStore.cancelScheduleEvent(params.id);
-    return gameStore.getState();
+    return gameService.cancelScheduleEvent(currentUserId(request), params.id);
   });
 
-  app.post('/api/schedule/auto', async (request) => {
+  app.post('/api/schedule/auto', { preHandler: requireAuth }, async (request) => {
     const input = autoScheduleInput.parse(request.body);
-    gameStore.autoSchedule(input.groupId, input.weeks);
-    return gameStore.getState();
+    return gameService.autoSchedule(currentUserId(request), input.groupId, input.weeks);
   });
 
-  app.post('/api/advance', async () => {
-    gameStore.advanceWeek();
-    return gameStore.getState();
-  });
+  app.post('/api/advance', { preHandler: requireAuth }, async (request) =>
+    gameService.advance(currentUserId(request)),
+  );
 
-  app.post('/api/reset', async () => {
-    gameStore.reset();
-    return gameStore.getState();
-  });
+  app.post('/api/reset', { preHandler: requireAuth }, async (request) =>
+    gameService.restartCompany(currentUserId(request)),
+  );
+
+  app.post('/api/game/restart', { preHandler: requireAuth }, async (request) =>
+    gameService.restartCompany(currentUserId(request)),
+  );
 
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof GameError) {
@@ -179,6 +251,15 @@ export function buildServer() {
           code: 'VALIDATION_ERROR',
           message: error.issues[0]?.message ?? 'Invalid request.',
           details: error.issues,
+        },
+      });
+    }
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      return reply.status(409).send({
+        error: {
+          code: 'CONFLICT',
+          message: 'That name or identifier is already in use.',
+          details: error.meta,
         },
       });
     }

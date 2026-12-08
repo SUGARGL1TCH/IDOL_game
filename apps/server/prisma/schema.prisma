@@ -1,0 +1,243 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String            @id @default(cuid())
+  email        String?           @unique
+  passwordHash String?
+  displayName  String
+  isGuest      Boolean           @default(false)
+  createdAt    DateTime          @default(now())
+  companies    Company[]
+  memberships  WorldMembership[]
+}
+
+model World {
+  id           String            @id @default(cuid())
+  name         String
+  inviteCode   String            @unique
+  isPublic     Boolean           @default(false)
+  maxCompanies Int               @default(4)
+  currentWeek  Int               @default(1)
+  season       Int               @default(1)
+  lastTickAt   DateTime?
+  createdAt    DateTime          @default(now())
+  createdById  String?
+  players      WorldMembership[]
+  companies    Company[]
+  awardShows   AwardShow[]
+  marketTrends MarketTrend[]
+  eventLogs    EventLog[]
+}
+
+model WorldMembership {
+  id        String   @id @default(cuid())
+  worldId   String
+  userId    String
+  role      String   @default("owner")
+  createdAt DateTime @default(now())
+  world     World    @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([worldId, userId])
+}
+
+model Company {
+  id             String          @id @default(cuid())
+  worldId        String
+  ownerId        String?
+  name           String
+  emblem         String
+  focus          String
+  genre          String
+  archetype      String
+  difficulty     String          @default("NORMAL")
+  cash           Int
+  reputation     Float           @default(10)
+  week           Int             @default(1)
+  bankruptWeeks  Int             @default(0)
+  isAI           Boolean         @default(false)
+  aiPersona      String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  world          World           @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  owner          User?           @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  members        Member[]
+  groups         Group[]
+  releases       Release[]
+  scheduleEvents ScheduleEvent[]
+  brandDeals     BrandDeal[]
+  eventLogs      EventLog[]
+
+  @@unique([worldId, name])
+  @@index([worldId])
+}
+
+model Member {
+  id               String   @id @default(cuid())
+  companyId        String
+  name             String
+  vocal            Int
+  dance            Int
+  rap              Int
+  visual           Int
+  charisma         Int
+  stamina          Int      @default(100)
+  morale           Int      @default(72)
+  loyalty          Int      @default(50)
+  traits           String[] @default([])
+  salary           Int
+  groupId          String?
+  lastTrainedWeek  Int      @default(0)
+  talentKey        String?
+  createdAt        DateTime @default(now())
+  company          Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  group            Group?   @relation(fields: [groupId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, talentKey])
+  @@index([companyId])
+  @@index([groupId])
+}
+
+model Group {
+  id        String          @id @default(cuid())
+  companyId String
+  name      String
+  chemistry Int             @default(50)
+  hype      Float           @default(8)
+  fandom    Float           @default(3)
+  image     Int             @default(50)
+  subUnits  Json            @default("[]")
+  createdAt DateTime        @default(now())
+  company   Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  members   Member[]
+  releases  Release[]
+  scheduleEvents ScheduleEvent[]
+  brandDeals BrandDeal[]
+
+  @@unique([companyId, name])
+  @@index([companyId])
+}
+
+model Release {
+  id          String   @id @default(cuid())
+  companyId   String
+  groupId     String
+  title       String
+  type        String
+  genre       String
+  concept     String
+  quality     Int
+  budget      Int
+  releaseWeek Int
+  streams     Int      @default(0)
+  revenue     Int      @default(0)
+  status      String   @default("SCHEDULED")
+  createdAt   DateTime @default(now())
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  group       Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([groupId])
+}
+
+model ScheduleEvent {
+  id             String   @id @default(cuid())
+  companyId      String
+  groupId        String
+  type           String
+  title          String
+  startWeek      Int
+  durationWeeks  Int      @default(1)
+  cost           Int
+  expectedReward Int
+  staminaCost    Int
+  status         String   @default("BOOKED")
+  createdAt      DateTime @default(now())
+  company        Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  group          Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([groupId])
+}
+
+model BrandDeal {
+  id            String   @id @default(cuid())
+  companyId     String
+  groupId       String
+  brandName     String
+  value         Int
+  durationWeeks Int
+  imageFit      Int
+  status        String   @default("ACTIVE")
+  startWeek     Int
+  createdAt     DateTime @default(now())
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  group         Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([groupId])
+}
+
+model AwardShow {
+  id         String   @id @default(cuid())
+  worldId    String
+  season     Int
+  week       Int
+  status     String   @default("NOMINATED")
+  categories Json     @default("[]")
+  winners    Json     @default("[]")
+  createdAt  DateTime @default(now())
+  world      World    @relation(fields: [worldId], references: [id], onDelete: Cascade)
+
+  @@unique([worldId, week])
+  @@index([worldId])
+}
+
+model MarketTrend {
+  id             String   @id @default(cuid())
+  worldId        String
+  week           Int
+  dominantGenre  String
+  dominantConcept String
+  modifier       Float
+  world          World    @relation(fields: [worldId], references: [id], onDelete: Cascade)
+
+  @@unique([worldId, week])
+  @@index([worldId])
+}
+
+model CompanyAction {
+  id        String   @id @default(cuid())
+  companyId String
+  groupId   String
+  week      Int
+  kind      String
+  count     Int      @default(1)
+  createdAt DateTime @default(now())
+
+  @@unique([companyId, groupId, week, kind])
+  @@index([companyId])
+}
+
+model EventLog {
+  id        String   @id @default(cuid())
+  worldId   String
+  companyId String?
+  week      Int
+  kind      String
+  message   String
+  isPublic  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  world     World    @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  company   Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([worldId, createdAt])
+  @@index([companyId])
+}

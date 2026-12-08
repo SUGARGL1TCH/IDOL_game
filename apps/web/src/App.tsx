@@ -68,11 +68,11 @@ const formatCr = (value: number) => `${Math.round(value).toLocaleString('en-US')
 const formatNumber = (value: number) => Math.round(value).toLocaleString('en-US');
 
 export function App() {
-  const { state, loading, error, clearError, load } = useGameStore();
+  const { state, user, loading, error, clearError, init } = useGameStore();
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void init();
+  }, [init]);
 
   if (loading) {
     return (
@@ -94,8 +94,151 @@ export function App() {
           </button>
         </div>
       )}
-      {state?.company ? <Dashboard company={state.company} /> : <CompanyCreation />}
+      {!user ? (
+        <AuthScreen />
+      ) : state?.company ? (
+        <Dashboard company={state.company} />
+      ) : state ? (
+        <CompanyCreation />
+      ) : (
+        <div className="boot-screen">
+          <div className="boot-mark">✦</div>
+          <h1>Connection lost</h1>
+          <p>Refresh the page to reconnect to your label.</p>
+        </div>
+      )}
     </div>
+  );
+}
+
+function AuthScreen() {
+  const { login, register, continueAsGuest, authBusy } = useGameStore();
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [guestName, setGuestName] = useState('');
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (authBusy) return;
+    if (mode === 'login') void login(email, password);
+    else void register(email, password, displayName);
+  };
+
+  return (
+    <main className="auth-screen">
+      <section className="auth-hero">
+        <div className="brand-lockup">
+          <span className="brand-mark">✦</span>
+          <span>LABEL TYCOON</span>
+        </div>
+        <h1>
+          Every hit starts
+          <br />
+          <em>with a risk.</em>
+        </h1>
+        <p>
+          Sign in to your label, pick up where you left off, or start a guest save and see how far
+          one office can go.
+        </p>
+        <div className="auth-feature-list">
+          <span>✦ Persistent PostgreSQL saves</span>
+          <span>♬ 3 rival AI labels</span>
+          <span>◈ Shared awards season</span>
+        </div>
+        <div className="version-stamp">
+          <span className="live-dot" /> v0.6 · Persistence &amp; Rival AI
+        </div>
+      </section>
+
+      <section className="auth-panel">
+        <div className="auth-tabs">
+          <button
+            type="button"
+            className={mode === 'login' ? 'active' : ''}
+            onClick={() => setMode('login')}
+          >
+            Sign in
+          </button>
+          <button
+            type="button"
+            className={mode === 'register' ? 'active' : ''}
+            onClick={() => setMode('register')}
+          >
+            Create account
+          </button>
+        </div>
+        <h2>{mode === 'login' ? 'Back to the office' : 'Found your label'}</h2>
+        <p className="muted">
+          {mode === 'login'
+            ? 'Your company, roster and awards history are waiting.'
+            : 'Email and password keeps your save available on any browser.'}
+        </p>
+        <form onSubmit={submit} className="auth-form">
+          {mode === 'register' && (
+            <label className="field">
+              <span>Display name</span>
+              <input
+                value={displayName}
+                onChange={(event) => setDisplayName(event.target.value)}
+                placeholder="Demo Producer"
+                minLength={2}
+                maxLength={32}
+                required
+              />
+            </label>
+          )}
+          <label className="field">
+            <span>Email</span>
+            <input
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="you@label.com"
+              autoComplete="email"
+              required
+            />
+          </label>
+          <label className="field">
+            <span>Password</span>
+            <input
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder="At least 6 characters"
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              minLength={6}
+              required
+            />
+          </label>
+          <button type="submit" className="primary-btn big" disabled={authBusy}>
+            {authBusy ? 'Opening the office…' : mode === 'login' ? 'Sign in' : 'Create account'}
+          </button>
+        </form>
+        <div className="auth-divider"><span>or</span></div>
+        <label className="field">
+          <span>Guest display name <small>(optional)</small></span>
+          <input
+            value={guestName}
+            onChange={(event) => setGuestName(event.target.value)}
+            placeholder="Leave blank for a random name"
+            maxLength={32}
+          />
+        </label>
+        <button
+          type="button"
+          className="secondary-btn big"
+          disabled={authBusy}
+          onClick={() => void continueAsGuest(guestName.trim() || undefined)}
+        >
+          Continue as guest
+        </button>
+        <p className="auth-demo">
+          Demo account: <code>demo@labeltycoon.dev</code> / <code>demo1234</code>
+        </p>
+      </section>
+    </main>
   );
 }
 
@@ -142,7 +285,7 @@ function CompanyCreation() {
           ))}
         </ol>
         <div className="version-stamp">
-          <span className="live-dot" /> v0.5 · Awards Season
+          <span className="live-dot" /> v0.6 · Persistence &amp; Rival AI
         </div>
       </section>
 
@@ -257,7 +400,8 @@ function CompanyCreation() {
 }
 
 function Dashboard({ company }: { company: CompanyView }) {
-  const { state, busy, hire, train, createGroup, produceRelease, advance, reset } = useGameStore();
+  const { state, user, busy, hire, train, createGroup, produceRelease, advance, reset, logout } =
+    useGameStore();
   const [trainingMember, setTrainingMember] = useState<MemberView | null>(null);
   const [showGroupForm, setShowGroupForm] = useState(false);
   const [studioGroup, setStudioGroup] = useState<GroupView | null>(null);
@@ -277,7 +421,7 @@ function Dashboard({ company }: { company: CompanyView }) {
   );
 
   const confirmReset = () => {
-    if (window.confirm('Start a brand-new label? The current in-memory save will be erased.')) {
+    if (window.confirm('Restart this label? Your roster, groups, releases and schedule will be erased. Rivals stay in the world.')) {
       void reset();
     }
   };
@@ -298,9 +442,18 @@ function Dashboard({ company }: { company: CompanyView }) {
           <Metric label="Reputation" value={formatNumber(company.reputation)} tone="violet" />
         </div>
         <div className="topbar-actions">
-          <span className="save-state"><span className="live-dot" /> MEMORY SAVE</span>
+          {user && (
+            <span className="user-pill">
+              {user.displayName}
+              {user.isGuest ? ' · Guest' : ''}
+            </span>
+          )}
+          <span className="save-state"><span className="live-dot" /> CLOUD SAVE</span>
           <button type="button" className="ghost-btn" onClick={confirmReset}>
-            New label
+            Restart label
+          </button>
+          <button type="button" className="ghost-btn" onClick={() => void logout()}>
+            Log out
           </button>
         </div>
       </header>
@@ -335,7 +488,7 @@ function Dashboard({ company }: { company: CompanyView }) {
           >
             Awards
           </button>
-          <span className="view-tabs-note">v0.5 · Awards Season</span>
+          <span className="view-tabs-note">v0.6 · Persistence &amp; Rival AI</span>
         </nav>
 
         {view === 'overview' && (
@@ -443,13 +596,13 @@ function Dashboard({ company }: { company: CompanyView }) {
 
             <section className="panel tip-panel">
               <div className="panel-kicker">NEXT UP</div>
-              <h3>Persistence &amp; rivals</h3>
-              <p>v0.6 adds accounts, PostgreSQL persistence and three rival AI labels.</p>
+              <h3>Multiplayer worlds</h3>
+              <p>v0.7 adds invite-code lobbies, public worlds and live WebSocket events.</p>
               <div className="roadmap-line">
-                <span className="done">Promotion</span>
                 <span className="done">Schedule</span>
                 <span className="done">Awards</span>
-                <span>Rivals</span>
+                <span className="done">Rivals</span>
+                <span>Worlds</span>
               </div>
             </section>
           </aside>
@@ -526,6 +679,8 @@ function Dashboard({ company }: { company: CompanyView }) {
             <ReleaseList company={company} />
           </div>
         </section>
+
+        <RivalStandings company={company} />
           </>
         )}
 
@@ -658,6 +813,69 @@ function MemberCard({
         </button>
       </div>
     </article>
+  );
+}
+
+function RivalStandings({ company }: { company: CompanyView }) {
+  const rivals = useGameStore((store) => store.state?.rivals ?? []);
+  const ownGroup = [...company.groups].sort((a, b) => b.hype - a.hype)[0];
+  const rows = [
+    {
+      id: company.id,
+      name: company.name,
+      emblem: company.emblem,
+      reputation: company.reputation,
+      hype: ownGroup?.hype ?? 0,
+      fandom: ownGroup?.fandom ?? 0,
+      group: ownGroup?.name ?? '—',
+      isYou: true,
+    },
+    ...rivals.map((rival) => ({
+      id: rival.id,
+      name: rival.name,
+      emblem: rival.emblem,
+      reputation: rival.reputation,
+      hype: rival.topGroupHype,
+      fandom: rival.topGroupFandom,
+      group: rival.topGroupName ?? '—',
+      isYou: false,
+    })),
+  ].sort((a, b) => b.reputation - a.reputation);
+
+  return (
+    <section className="panel standings-panel">
+      <div className="panel-heading">
+        <div>
+          <div className="panel-kicker">INDUSTRY</div>
+          <h2>Label standings</h2>
+        </div>
+        <span className="count-pill">{rows.length} companies</span>
+      </div>
+      <div className="standings-table">
+        <div className="standings-head">
+          <span>Label</span>
+          <span>Top group</span>
+          <span>Reputation</span>
+          <span>Hype</span>
+          <span>Fandom</span>
+        </div>
+        {rows.map((row) => (
+          <div className={`standings-row ${row.isYou ? 'you' : ''}`} key={row.id}>
+            <div className="standings-label">
+              <span className="standings-emblem">{row.emblem}</span>
+              <div>
+                <strong>{row.name}</strong>
+                <small>{row.isYou ? 'Your label' : 'AI rival'}</small>
+              </div>
+            </div>
+            <span>{row.group}</span>
+            <strong>{formatNumber(row.reputation)}</strong>
+            <span>{formatNumber(row.hype)}</span>
+            <span>{formatNumber(row.fandom)}</span>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

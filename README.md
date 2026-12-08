@@ -4,9 +4,9 @@ A browser-based entertainment-company management game. Build a label, sign talen
 train artists and — as the version roadmap unlocks — form groups, release music,
 promote, perform and win awards.
 
-**Current release: v0.5 — “Awards Season”**
+**Current release: v0.6 — “Persistence & Rival AI”**
 
-## What works in v0.5
+## What works in v0.6
 
 - React + TypeScript + Vite company creation flow
   - name, emblem preset, focus, genre, archetype, difficulty
@@ -43,26 +43,47 @@ promote, perform and win awards.
   - ±10% RNG winner swing, server-authoritative results
   - winner/nominee cash and prestige rewards; red-carpet attendance boosts winners by 25%
   - trophy cabinet with full ceremony history
-- Advance the week: scheduled events and releases resolve, active brand deals progress,
-  salaries + facilities are deducted, stamina/morale update, bankruptcy after two consecutive
-  negative weeks
-- Event Log showing the last 20 resolved events
+- PostgreSQL persistence through Prisma:
+  - normalized User, World, Company, Member, Group, Release, ScheduleEvent, BrandDeal,
+    AwardShow, MarketTrend and EventLog tables
+  - all game actions now survive logout, reload and server restart
+- Email/password authentication with JWT and guest mode
+- Three seeded rival AI labels per new world
+  - weekly income, promotion, release cadence and award eligibility
+  - rivals appear in awards nominations/results and the label standings panel
+- Advancing the week now resolves the player and all rivals, then runs shared awards
+- Event Log showing the last 20 resolved world events
 - All economy numbers live in `packages/game-core/src/balance.config.ts`
-- Vitest tests for game-core, Jest tests for the server
+- Vitest tests for game-core, Jest tests for backend auth helpers
 
-## Run v0.5 locally
+## Run v0.6 locally
 
-Requirements: Node.js 20+ and npm 10+.
+Requirements: Node.js 20+, npm 10+ and PostgreSQL 14+.
 
 ```bash
+# 1. Configure
+cp .env.example .env
+
+# 2. Create the database (example; adjust DATABASE_URL in .env)
+createdb labeltycoon
+
+# 3. Install and initialise
 npm install
+npm run db:generate
+npm run db:push
+npm run db:seed
+
+# 4. Run
 npm run dev
 ```
 
 - Web: http://localhost:5173
 - API: http://localhost:3001
+- Demo login: `demo@labeltycoon.dev` / `demo1234`
+- Demo world invite code: `DEMO24`
 
-The Vite dev server proxies `/api` to the Fastify server.
+The Vite dev server proxies `/api` to the Fastify server. Guest saves also persist
+in PostgreSQL.
 
 ## Verify
 
@@ -76,20 +97,20 @@ npm run build
 
 ```
 apps/web             React + Vite client
-apps/server          Fastify API (in-memory until v0.6)
+apps/server          Fastify API, JWT auth, Prisma/PostgreSQL
 packages/game-core   Pure game formulas + balance config + Vitest tests
 packages/shared-types  Serialisable client/server contracts
 ```
 
-## Playtest checklist (v0.5)
+## Playtest checklist (v0.6)
 
-1. Create a company, hire 2+ artists, form a group and release a single.
-2. Build hype with promotion or fan meetings.
-3. Advance to week 11 and open the **Awards** tab to see Season 1 nominees.
-4. Book red-carpet attendance for week 12.
-5. Advance to week 12 and watch the winners resolve with the ±10% swing.
-6. Confirm cash, hype, fandom, reputation and morale rewards.
-7. Inspect the trophy cabinet and Event Log for the ceremony results.
+1. Log in with the demo account and note the week/cash.
+2. Log out, reload, and log back in — the same company and rivals return.
+3. Inspect the Label standings panel; three AI rivals should be listed.
+4. Advance a few weeks and watch rival releases appear in the Event Log.
+5. Reach week 11/12 to see rival labels among the award nominees and winners.
+6. Create a guest account and company; refresh to confirm persistence.
+7. Restart the label and confirm only your company resets, while rivals stay.
 
 ## Roadmap
 

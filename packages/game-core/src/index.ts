@@ -6,4 +6,5 @@ export * from './production';
 export * from './promotion';
 export * from './schedule';
 export * from './awards';
+export * from './ai';
 export * from './economy';
