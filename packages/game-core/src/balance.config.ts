@@ -5,7 +5,7 @@
  */
 
 export const BALANCE = {
-  version: '0.9.0',
+  version: '1.0.0',
   currency: 'Cr',
 
   worlds: {
@@ -246,6 +246,7 @@ export const BALANCE = {
     },
     brand: {
       offerCount: 3,
+      maxActivePerGroup: 1,
       minValue: 5_000,
       maxValue: 50_000,
       minImageFit: 35,

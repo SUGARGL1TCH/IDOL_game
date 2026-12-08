@@ -20,7 +20,10 @@
     "db:push": "npm run db:push -w @label/server",
     "db:seed": "npm run db:seed -w @label/server",
     "setup": "npm run db:generate && npm run db:push && npm run db:seed",
-    "start": "npm run start -w @label/server"
+    "start": "npm run start -w @label/server",
+    "docker:up": "docker compose up --build",
+    "docker:down": "docker compose down",
+    "docker:https": "docker compose -f docker-compose.yml -f docker-compose.https.yml up --build -d"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

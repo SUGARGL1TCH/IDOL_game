@@ -43,3 +43,14 @@ export async function acquireWorldTickLock(worldId: string): Promise<boolean> {
 export async function releaseWorldTickLock(worldId: string): Promise<void> {
   await redis.del(`tick-lock:${worldId}`);
 }
+
+/**
+ * Privacy-respecting analytics: daily aggregate counters only.
+ * No user identifiers, cookies, IPs or payloads are stored.
+ */
+export async function recordAnalytics(event: string): Promise<void> {
+  const day = new Date().toISOString().slice(0, 10);
+  const key = `analytics:${day}`;
+  await redis.hincrby(key, event, 1);
+  await redis.expire(key, 90 * 24 * 60 * 60);
+}

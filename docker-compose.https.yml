@@ -1,0 +1,27 @@
+# Optional TLS edge:
+#   DOMAIN=labels.example.com docker compose -f docker-compose.yml -f docker-compose.https.yml up -d
+# Caddy obtains and renews a public certificate automatically. For localhost it uses
+# Caddy's local CA; trust the CA or use the plain http://localhost:8080 endpoint.
+services:
+  server:
+    environment:
+      CORS_ORIGIN: https://${DOMAIN:-localhost}
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - web
+
+volumes:
+  caddy_data:
+  caddy_config:

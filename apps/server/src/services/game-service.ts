@@ -63,6 +63,7 @@ import { prisma } from '../db';
 import { GameError } from '../errors';
 import {
   acquireWorldTickLock,
+  recordAnalytics,
   releaseWorldTickLock,
 } from '../redis';
 import { broadcastMarket, broadcastTick } from '../realtime';
@@ -407,6 +408,7 @@ export class GameService {
       { timeout: 20_000 },
     );
 
+    await recordAnalytics('company_created');
     return this.getState(userId);
   }
 
@@ -781,8 +783,12 @@ export class GameService {
       this.assertPlayable(company);
       const group = company.groups.find((item) => item.id === groupId);
       if (!group) throw new GameError('GROUP_NOT_FOUND', 'Group not found.');
-      const active = company.brandDeals.find((deal) => deal.groupId === groupId && deal.status === 'ACTIVE');
-      if (active) throw new GameError('ACTIVE_DEAL', `${group.name} already has an active brand deal.`);
+      const activeDeals = company.brandDeals.filter(
+        (deal) => deal.groupId === groupId && deal.status === 'ACTIVE',
+      ).length;
+      if (activeDeals >= BALANCE.promotion.brand.maxActivePerGroup) {
+        throw new GameError('ACTIVE_DEAL', `${group.name} already has an active brand deal.`);
+      }
       const offer = generateBrandOffers({ group, week: company.week }).find((item) => item.id === offerId);
       if (!offer) throw new GameError('OFFER_NOT_FOUND', 'That offer expired. Refresh the offer list.');
       if (!brandDealIsAcceptable(offer)) {
@@ -1168,6 +1174,7 @@ export class GameService {
     }
 
     const state = await this.getState(userId);
+    await recordAnalytics('week_advanced');
     const world = await prisma.world.findUnique({ where: { id: worldId } });
     const resultShow = state.awards.find(
       (show) => show.week === tickedWeek && show.status === 'COMPLETED',

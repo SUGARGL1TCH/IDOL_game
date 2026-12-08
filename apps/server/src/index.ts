@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import jwt from '@fastify/jwt';
+import rateLimit from '@fastify/rate-limit';
 import { Server as SocketServer } from 'socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
 import { Prisma } from '@prisma/client';
@@ -34,6 +35,7 @@ import {
   createSession,
   deleteSession,
   getSession,
+  recordAnalytics,
   redisPub,
   redisSub,
 } from './redis';
@@ -129,15 +131,21 @@ const worldSettingsInput = z.object({
   fogOfWar: z.boolean(),
 });
 
-export function buildServer() {
-  const app = Fastify({ logger: true });
+export async function buildServer() {
+  const app = Fastify({ logger: true, trustProxy: true });
 
-  app.register(cors, {
+  await app.register(cors, {
     origin: config.corsOrigin.split(',').map((origin) => origin.trim()),
     credentials: true,
   });
 
-  app.register(jwt, {
+  await app.register(rateLimit, {
+    global: true,
+    max: 300,
+    timeWindow: '1 minute',
+  });
+
+  await app.register(jwt, {
     secret: config.jwtSecret,
     sign: { expiresIn: config.jwtExpiresIn },
   });
@@ -186,7 +194,9 @@ export function buildServer() {
     storage: 'postgres',
   }));
 
-  app.post('/api/auth/register', async (request, reply) => {
+  app.post('/api/auth/register', {
+    config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+  }, async (request, reply) => {
     const input = registerInput.parse(request.body);
     const existing = await prisma.user.findUnique({ where: { email: input.email.toLowerCase() } });
     if (existing) {
@@ -204,7 +214,9 @@ export function buildServer() {
     return { token, user: toAuthUser(user) };
   });
 
-  app.post('/api/auth/login', async (request) => {
+  app.post('/api/auth/login', {
+    config: { rateLimit: { max: 15, timeWindow: '1 minute' } },
+  }, async (request) => {
     const input = loginInput.parse(request.body);
     const user = await prisma.user.findUnique({ where: { email: input.email.toLowerCase() } });
     if (!user || !user.passwordHash || !(await verifyPassword(input.password, user.passwordHash))) {
@@ -214,7 +226,9 @@ export function buildServer() {
     return { token, user: toAuthUser(user) };
   });
 
-  app.post('/api/auth/guest', async (request) => {
+  app.post('/api/auth/guest', {
+    config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
+  }, async (request) => {
     const input = guestInput.parse(request.body ?? {});
     const user = await prisma.user.create({
       data: {
@@ -236,6 +250,18 @@ export function buildServer() {
     await deleteSession(request.user.jti);
     return { ok: true };
   });
+
+  app.post(
+    '/api/analytics/event',
+    { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const input = z.object({
+        event: z.enum(['app_open', 'company_created', 'week_advanced', 'award_viewed']),
+      }).parse(request.body);
+      await recordAnalytics(input.event);
+      return reply.code(204).send();
+    },
+  );
 
   app.get('/api/state', { preHandler: requireAuth }, async (request) =>
     gameService.getState(currentUserId(request)),
@@ -376,7 +402,7 @@ export function buildServer() {
 
 async function main() {
   await connectRedis();
-  const app = buildServer();
+  const app = await buildServer();
   try {
     await app.listen({ port: config.port, host: config.host });
     app.log.info(`Label Tycoon server ${SERVER_VERSION} ready`);

@@ -2,6 +2,38 @@
 
 All notable changes to Label Tycoon are documented here. Each playable release is tagged.
 
+## [v1.0] — 2026-12-08 — “Public Web Build”
+
+### Added
+- Production Docker Compose stack:
+  - `web` (multi-stage Vite build + nginx)
+  - `server` (multi-stage Fastify/Prisma image; migrate → seed → start)
+  - PostgreSQL 16 and Redis 7 with named volumes and health checks
+  - `docker compose up --build` serves the full browser game on port 8080
+- Optional Caddy HTTPS overlay (`docker-compose.https.yml` + `Caddyfile`):
+  automatic Let's Encrypt certificates for a real domain, local CA for localhost,
+  HSTS and security headers.
+- Prisma production migration (`202612080001_init`) validated against a fresh database
+  and the seed.
+- API rate limiting (`@fastify/rate-limit`):
+  - global 300 requests/min/IP
+  - stricter register/login/guest limits
+- Privacy-respecting first-party analytics:
+  - anonymous daily Redis counters only (`app_open`, `company_created`,
+    `week_advanced`, `award_viewed`)
+  - no user identifiers, cookies, IPs or arbitrary payload stored
+  - 90-day expiry
+- nginx reverse proxy for `/api` and WebSocket `/socket.io`, SPA fallback, gzip,
+  cache headers and security headers.
+- Final README with one-command Docker run, HTTPS deployment, local development,
+  architecture, API overview, testing and privacy/security notes.
+- All workspace package versions aligned to 1.0.0.
+
+### Changed
+- Production-ready migration workflow replaces `db push` for Docker startup.
+- CORS allow-list is updated by the HTTPS overlay to match the public domain.
+- Final version stamps move to v1.0.
+
 ## [v0.9] — 2026-12-08 — “Polish & 2D Presentation”
 
 ### Added

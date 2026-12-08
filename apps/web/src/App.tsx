@@ -57,6 +57,7 @@ import {
 import { useGameStore } from './store';
 import { connectSocket, disconnectSocket, type RealtimeEvent } from './socket';
 import { SceneCanvas } from './components/SceneCanvas';
+import { trackEvent } from './analytics';
 import {
   isSoundEnabled,
   playAwardStinger,
@@ -82,6 +83,7 @@ export function App() {
     useGameStore();
 
   useEffect(() => {
+    trackEvent('app_open', true);
     void init();
   }, [init]);
 
@@ -217,7 +219,7 @@ function AuthScreen() {
           <span>◈ Live WebSocket updates</span>
         </div>
         <div className="version-stamp">
-          <span className="live-dot" /> v0.9 · Polish &amp; 2D Presentation
+          <span className="live-dot" /> v1.0 · Public Web Build
         </div>
       </section>
 
@@ -366,8 +368,8 @@ function Lobby() {
             companies and meet at the same awards ceremonies — asynchronously.
           </p>
           <div className="lobby-features">
-            <span><strong>2–8</strong> companies per world</span>
-            <span><strong>1h</strong> shared tick cooldown</span>
+            <span><strong>{BALANCE.worlds.minCompanies}–{BALANCE.worlds.maxCompanies}</strong> companies per world</span>
+            <span><strong>Shared</strong> tick cooldown</span>
             <span><strong>Live</strong> award broadcasts</span>
           </div>
         </section>
@@ -529,7 +531,7 @@ function CompanyCreation() {
           ))}
         </ol>
         <div className="version-stamp">
-          <span className="live-dot" /> v0.9 · Polish &amp; 2D Presentation
+          <span className="live-dot" /> v1.0 · Public Web Build
         </div>
       </section>
 
@@ -758,7 +760,7 @@ function Dashboard({ company }: { company: CompanyView }) {
           >
             Awards
           </button>
-          <span className="view-tabs-note">v0.9 · Polish &amp; 2D Presentation</span>
+          <span className="view-tabs-note">v1.0 · Public Web Build</span>
         </nav>
 
         <SceneCanvas scene={scene} />
@@ -773,7 +775,7 @@ function Dashboard({ company }: { company: CompanyView }) {
               <p>
                 {company.members.length
                   ? 'Keep energy high, form a lineup, then turn studio time into streaming revenue.'
-                  : 'Hire your first artists. Two of them can form a group and enter the studio.'}
+                  : `Hire your first artists. ${BALANCE.group.minMembers} of them can form a group and enter the studio.`}
               </p>
             </div>
             <div className="welcome-actions">
@@ -869,14 +871,14 @@ function Dashboard({ company }: { company: CompanyView }) {
             </section>
 
             <section className="panel tip-panel">
-              <div className="panel-kicker">NEXT UP</div>
-              <h3>Polish &amp; 2D scenes</h3>
-              <p>v0.9 adds the animated office/stage canvas, guided first week and sound design.</p>
+              <div className="panel-kicker">V1.0 SHIPPED</div>
+              <h3>The full label loop</h3>
+              <p>Hire, train, form, compose, promote, perform, tour the calendar and chase awards.</p>
               <div className="roadmap-line">
-                <span className="done">Rivals</span>
                 <span className="done">Worlds</span>
                 <span className="done">Markets</span>
-                <span>Polish</span>
+                <span className="done">Polish</span>
+                <span className="done">Live</span>
               </div>
             </section>
           </aside>
@@ -1155,14 +1157,14 @@ function TutorialPanel({
   const steps = [
     {
       title: 'Sign your first artists',
-      text: 'Hire at least two artists from this week’s talent pool. Their stats and traits shape everything.',
+      text: `Hire at least ${BALANCE.group.minMembers} artists from this week’s talent pool. Their stats and traits shape everything.`,
       action: 'Hire an artist',
-      complete: company.members.length >= 2,
+      complete: company.members.length >= BALANCE.group.minMembers,
       run: onHire,
     },
     {
       title: 'Form a lineup',
-      text: 'Create a group of 2–24 artists. Chemistry comes from stats, traits and archetype.',
+      text: `Create a group of ${BALANCE.group.minMembers}–${BALANCE.group.maxMembers} artists. Chemistry comes from stats, traits and archetype.`,
       action: 'Open group builder',
       complete: company.groups.length > 0,
       run: onFormGroup,
@@ -1379,8 +1381,8 @@ function WorldPanel() {
       <div className="world-panel-footer">
         <p>
           {world.humanCount > 1
-            ? 'Shared worlds advance once per real-time hour.'
-            : 'Solo worlds can advance freely; the hourly cooldown starts when another player joins.'}{' '}
+            ? 'Shared worlds enforce a real-time cooldown between advances.'
+            : 'Solo worlds can advance freely; the shared cooldown starts when another player joins.'}{' '}
           {world.fogOfWar
             ? 'Rival event details are hidden for everyone.'
             : 'Rival releases and major events are visible to all players.'}
@@ -1404,6 +1406,9 @@ function WorldPanel() {
 
 function AwardsView({ company }: { company: CompanyView }) {
   const { state, busy, bookScheduleEvent, advance } = useGameStore();
+  useEffect(() => {
+    trackEvent('award_viewed');
+  }, []);
   const [groupId, setGroupId] = useState(company.groups[0]?.id ?? '');
   const group = company.groups.find((item) => item.id === groupId) ?? company.groups[0];
   const awards = state?.awards ?? [];
@@ -1439,8 +1444,10 @@ function AwardsView({ company }: { company: CompanyView }) {
           <div className="panel-kicker">SEASON {season} · STARLIGHT AWARDS</div>
           <h2>Prestige is the long game.</h2>
           <p>
-            Every 12 weeks the industry gathers to crown its best. Nominees are announced one week
-            early; winners are decided with a ±{BALANCE.awards.rngSwing * 100}% swing.
+            Every {BALANCE.awards.intervalWeeks} weeks the industry gathers to crown its best.
+            Nominees are announced {BALANCE.awards.announceWeeksBefore} week
+            {BALANCE.awards.announceWeeksBefore === 1 ? '' : 's'} early; winners are decided with a
+            ±{BALANCE.awards.rngSwing * 100}% swing.
           </p>
           <div className="award-formula">
             <span>QUALITY <strong>{BALANCE.awards.weights.quality * 100}%</strong></span>
@@ -1683,8 +1690,8 @@ function ScheduleView({ company }: { company: CompanyView }) {
           <div className="panel-kicker">SCHEDULE OFFICE</div>
           <h2>Plan the calendar. Protect the stamina.</h2>
           <p>
-            One major event and one rehearsal per group per week. Costs are deducted and rewards
-            land when the week is closed.
+            {BALANCE.schedule.majorPerWeek} major event and {BALANCE.schedule.rehearsalPerWeek}{' '}
+            rehearsal per group per week. Costs are deducted and rewards land when the week is closed.
           </p>
           <div className="promo-group-picker">
             <label>
@@ -2107,7 +2114,9 @@ function PromotionView({ company }: { company: CompanyView }) {
               <div className="panel-kicker">CHANNEL 02</div>
               <h2>Brand deals</h2>
             </div>
-            <span className="count-pill">{liveDeal ? '1 active' : 'Open'}</span>
+            <span className="count-pill">
+              {liveDeal ? `${BALANCE.promotion.brand.maxActivePerGroup} active` : 'Open'}
+            </span>
           </div>
           <p className="promo-copy">
             Brands pay upfront. Image fit below {BALANCE.promotion.brand.minImageFit} is a hard pass.
@@ -2152,7 +2161,10 @@ function PromotionView({ company }: { company: CompanyView }) {
               <p className="muted">No offers this week.</p>
             )}
           </div>
-          <p className="fine-print">Offers refresh each week. One active deal per group.</p>
+          <p className="fine-print">
+            Offers refresh each week. {BALANCE.promotion.brand.maxActivePerGroup} active deal
+            {BALANCE.promotion.brand.maxActivePerGroup === 1 ? '' : 's'} per group.
+          </p>
         </section>
 
         <section className="panel promo-panel">
@@ -2161,7 +2173,7 @@ function PromotionView({ company }: { company: CompanyView }) {
               <div className="panel-kicker">CHANNEL 03</div>
               <h2>Performances</h2>
             </div>
-            <span className="count-pill">1/week</span>
+            <span className="count-pill">{BALANCE.promotion.performance.maxPerGroupPerWeek}/week</span>
           </div>
           <p className="promo-copy">
             Live skill drives ticket revenue. Every member spends stamina, so plan around training.
@@ -2294,7 +2306,7 @@ function GroupCard({
           <strong>{group.chemistry}</strong>
         </div>
         <div className="group-meter">
-          <span className="has-tip" data-tip="Hype boosts release revenue and decays 8% every week. Promotion keeps it alive.">Hype</span>
+          <span className="has-tip" data-tip={`Hype boosts release revenue and decays ${Math.round(BALANCE.promotion.weeklyHypeDecay * 100)}% every week. Promotion keeps it alive.`}>Hype</span>
           <div className="meter-track hype"><i style={{ width: `${Math.min(100, group.hype)}%` }} /></div>
           <strong>{formatNumber(group.hype)}</strong>
         </div>
