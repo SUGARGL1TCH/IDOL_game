@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  BrandDealView,
+  BrandOfferView,
   CompanyCreateInput,
   CompanyView,
   EventLogEntry,
   GroupView,
   MemberView,
+  PerformanceVenue,
   Program,
   ReleaseInput,
   ReleaseView,
@@ -14,16 +17,23 @@ import type {
 import {
   BALANCE,
   applyTraining,
+  brandDealAudienceGains,
+  brandDealIsAcceptable,
   buildGroupChemistry,
   createRng,
+  decayGroupHype,
+  generateBrandOffers,
   generateCandidatePool,
   getProducerTier,
   getTrainingQuote,
   groupImage,
   productionCost,
+  projectPerformance,
   projectedReleaseWeek,
+  resolvePerformance,
   resolveReleaseOutcome,
   rollReleaseQuality,
+  socialPromotionOutcome,
   tickCompanyWeek,
   validateCompanyName,
   validateGroupFormation,
@@ -33,10 +43,11 @@ import {
 import { GameError } from './errors';
 import { SERVER_VERSION } from './config';
 
-interface StoredCompany extends Omit<CompanyView, 'members' | 'groups' | 'releases'> {
+interface StoredCompany extends Omit<CompanyView, 'members' | 'groups' | 'releases' | 'brandDeals'> {
   members: MemberView[];
   groups: GroupView[];
   releases: ReleaseView[];
+  brandDeals: BrandDealView[];
 }
 
 interface StoreState {
@@ -44,6 +55,8 @@ interface StoreState {
   eventLog: EventLogEntry[];
   gameOver: boolean;
   hiredTalent: Set<string>;
+  socialPromotions: Map<string, number>;
+  performances: Set<string>;
 }
 
 function initialState(): StoreState {
@@ -52,6 +65,8 @@ function initialState(): StoreState {
     eventLog: [],
     gameOver: false,
     hiredTalent: new Set(),
+    socialPromotions: new Map(),
+    performances: new Set(),
   };
 }
 
@@ -86,6 +101,7 @@ export class GameStore {
       members: [],
       groups: [],
       releases: [],
+      brandDeals: [],
     };
     this.state.company = company;
     this.addLog('company', `Founded ${company.name} with ${company.cash.toLocaleString()} Cr.`, now);
@@ -276,12 +292,158 @@ export class GameStore {
     return { company: this.toCompanyView(company), release };
   }
 
+  socialPromote(groupId: string, spend: number): CompanyView {
+    const company = this.requireCompany();
+    this.assertPlayable();
+    const group = company.groups.find((item) => item.id === groupId);
+    if (!group) throw new GameError('GROUP_NOT_FOUND', 'Group not found.');
+    const social = BALANCE.promotion.social;
+    if (!Number.isFinite(spend) || spend < social.minSpend || spend > social.maxSpend) {
+      throw new GameError(
+        'INVALID_SPEND',
+        `A social campaign costs ${social.minSpend.toLocaleString()}–${social.maxSpend.toLocaleString()} Cr.`,
+      );
+    }
+    const used = this.state.socialPromotions.get(groupId) ?? 0;
+    if (used >= social.maxPerGroupPerWeek) {
+      throw new GameError(
+        'PROMOTION_LIMIT',
+        `${group.name} has used all ${social.maxPerGroupPerWeek} social campaigns this week.`,
+      );
+    }
+    if (company.cash < spend) {
+      throw new GameError('INSUFFICIENT_FUNDS', `That campaign costs ${spend.toLocaleString()} Cr.`);
+    }
+
+    const outcome = socialPromotionOutcome(
+      { spend, chemistry: group.chemistry, groupHype: group.hype },
+      createRng(`${company.id}:social:${groupId}:${company.week}:${randomUUID()}`),
+    );
+    company.cash -= spend;
+    this.state.socialPromotions.set(groupId, used + 1);
+    group.hype = Math.min(social.hypeCap, group.hype + outcome.hypeGain);
+    group.fandom = Math.max(0, group.fandom + outcome.fandomGain);
+    company.reputation = Math.max(0, company.reputation + outcome.reputationDelta);
+    if (outcome.moraleDelta !== 0) {
+      for (const member of company.members) {
+        if (member.groupId === groupId) {
+          member.morale = Math.max(0, Math.min(100, member.morale + outcome.moraleDelta));
+        }
+      }
+    }
+    this.addLog(
+      outcome.scandal ? 'scandal' : 'promotion',
+      `${group.name} social campaign (${spend.toLocaleString()} Cr): +${outcome.hypeGain} hype, +${outcome.fandomGain} fandom. ${outcome.message}`,
+    );
+    return this.toCompanyView(company);
+  }
+
+  getBrandOffers(groupId: string): BrandOfferView[] {
+    const company = this.requireCompany();
+    const group = company.groups.find((item) => item.id === groupId);
+    if (!group) throw new GameError('GROUP_NOT_FOUND', 'Group not found.');
+    return generateBrandOffers({ group, week: company.week });
+  }
+
+  acceptBrandDeal(groupId: string, offerId: string): CompanyView {
+    const company = this.requireCompany();
+    this.assertPlayable();
+    const group = company.groups.find((item) => item.id === groupId);
+    if (!group) throw new GameError('GROUP_NOT_FOUND', 'Group not found.');
+    if (company.brandDeals.some((deal) => deal.groupId === groupId && deal.status === 'ACTIVE')) {
+      throw new GameError('ACTIVE_DEAL', `${group.name} already has an active brand deal.`);
+    }
+    const offer = this.getBrandOffers(groupId).find((item) => item.id === offerId);
+    if (!offer) throw new GameError('OFFER_NOT_FOUND', 'That offer expired. Refresh the offer list.');
+    if (!brandDealIsAcceptable(offer)) {
+      throw new GameError(
+        'IMAGE_MISMATCH',
+        `${offer.brandName} passed on the group: image fit ${offer.imageFit} is below ${BALANCE.promotion.brand.minImageFit}.`,
+      );
+    }
+
+    const gains = brandDealAudienceGains(offer);
+    const deal: BrandDealView = {
+      id: randomUUID(),
+      companyId: company.id,
+      groupId,
+      brandName: offer.brandName,
+      value: offer.value,
+      durationWeeks: offer.durationWeeks,
+      imageFit: offer.imageFit,
+      status: 'ACTIVE',
+      startWeek: company.week,
+    };
+    company.brandDeals.push(deal);
+    company.cash += offer.value;
+    company.reputation = Math.round((company.reputation + gains.reputation) * 100) / 100;
+    group.hype = Math.min(BALANCE.promotion.social.hypeCap, group.hype + gains.hype);
+    group.fandom = Math.max(0, group.fandom + gains.fandom);
+    this.addLog(
+      'brand',
+      `${group.name} signed ${offer.brandName} for ${offer.value.toLocaleString()} Cr (image fit ${offer.imageFit}, ${offer.durationWeeks} weeks).`,
+    );
+    return this.toCompanyView(company);
+  }
+
+  bookPerformance(groupId: string, venue: PerformanceVenue): CompanyView {
+    const company = this.requireCompany();
+    this.assertPlayable();
+    const group = company.groups.find((item) => item.id === groupId);
+    if (!group) throw new GameError('GROUP_NOT_FOUND', 'Group not found.');
+    if (this.state.performances.has(groupId)) {
+      throw new GameError('PERFORMANCE_LIMIT', `${group.name} already performed this week.`);
+    }
+    const members = company.members.filter((member) => member.groupId === groupId);
+    if (members.length === 0) throw new GameError('EMPTY_GROUP', 'This group has no members.');
+    const groupStats = averageStats(members.map((member) => member.stats));
+    const projection = projectPerformance(venue, groupStats, group);
+    if (company.cash < projection.cost) {
+      throw new GameError(
+        'INSUFFICIENT_FUNDS',
+        `This performance costs ${projection.cost.toLocaleString()} Cr.`,
+      );
+    }
+    const tired = members.find((member) => member.stamina < projection.staminaCost);
+    if (tired) {
+      throw new GameError(
+        'INSUFFICIENT_STAMINA',
+        `${tired.name} needs ${projection.staminaCost} stamina for this show (has ${tired.stamina}).`,
+      );
+    }
+
+    const outcome = resolvePerformance(
+      venue,
+      groupStats,
+      group,
+      createRng(`${company.id}:performance:${groupId}:${company.week}:${randomUUID()}`),
+    );
+    company.cash = company.cash - outcome.cost + outcome.revenue;
+    group.fandom = Math.max(0, group.fandom + outcome.fandomGain);
+    group.hype = Math.min(BALANCE.promotion.social.hypeCap, group.hype + outcome.hypeGain);
+    company.reputation = Math.round((company.reputation + outcome.reputationGain) * 100) / 100;
+    for (const member of members) {
+      member.stamina = Math.max(0, member.stamina - outcome.staminaCost);
+      member.morale = Math.min(100, member.morale + 2);
+    }
+    this.state.performances.add(groupId);
+    this.addLog(
+      'performance',
+      `${group.name} played ${BALANCE.promotion.performance.venues[venue].label}: ${outcome.revenue.toLocaleString()} Cr revenue, +${outcome.fandomGain} fandom, +${outcome.hypeGain} hype.`,
+    );
+    return this.toCompanyView(company);
+  }
+
   advanceWeek(): { company: CompanyView; message: string; gameOver: boolean } {
     const company = this.requireCompany();
     if (this.state.gameOver) throw new GameError('GAME_OVER', 'The label is bankrupt. Reset to play again.');
 
     const currentWeek = company.week;
     this.resolveDueReleases(company, currentWeek);
+    this.progressBrandDeals(company, currentWeek);
+    for (const group of company.groups) {
+      group.hype = decayGroupHype(group.hype);
+    }
 
     const result = tickCompanyWeek(
       {
@@ -306,6 +468,8 @@ export class GameStore {
     company.bankruptWeeks = result.bankruptWeeks;
     company.week = currentWeek + 1;
     this.state.gameOver = result.gameOver;
+    this.state.socialPromotions.clear();
+    this.state.performances.clear();
     for (const entry of result.log) this.addLog(entry.kind, entry.message);
     if (!result.gameOver) {
       this.addLog('week', `Advanced to week ${company.week}.`);
@@ -316,6 +480,20 @@ export class GameStore {
       message: `Week ${currentWeek} closed. Upkeep ${result.upkeep.toLocaleString()} Cr.`,
       gameOver: result.gameOver,
     };
+  }
+
+  private progressBrandDeals(company: StoredCompany, currentWeek: number): void {
+    for (const deal of company.brandDeals) {
+      if (deal.status !== 'ACTIVE') continue;
+      if (currentWeek + 1 >= deal.startWeek + deal.durationWeeks) {
+        deal.status = 'COMPLETED';
+        const group = company.groups.find((item) => item.id === deal.groupId);
+        this.addLog(
+          'brand',
+          `${deal.brandName} campaign with ${group?.name ?? 'the group'} completed after ${deal.durationWeeks} weeks.`,
+        );
+      }
+    }
   }
 
   private resolveDueReleases(company: StoredCompany, currentWeek: number): void {
@@ -406,6 +584,7 @@ export class GameStore {
       })),
       groups: company.groups.map((group) => ({ ...group, memberIds: [...group.memberIds], subUnits: [...group.subUnits] })),
       releases: company.releases.map((release) => ({ ...release })),
+      brandDeals: company.brandDeals.map((deal) => ({ ...deal })),
     };
   }
 }

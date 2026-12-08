@@ -27,6 +27,12 @@ export type ReleaseType = (typeof RELEASE_TYPES)[number];
 export const RELEASE_STATUSES = ['SCHEDULED', 'RELEASED'] as const;
 export type ReleaseStatus = (typeof RELEASE_STATUSES)[number];
 
+export const BRAND_DEAL_STATUSES = ['ACTIVE', 'COMPLETED'] as const;
+export type BrandDealStatus = (typeof BRAND_DEAL_STATUSES)[number];
+
+export const PERFORMANCE_VENUES = ['INTIMATE', 'THEATER', 'ARENA'] as const;
+export type PerformanceVenue = (typeof PERFORMANCE_VENUES)[number];
+
 export type StatKey = 'vocal' | 'dance' | 'rap' | 'visual' | 'charisma';
 
 export interface Stats {
@@ -84,6 +90,26 @@ export interface ReleaseView {
   status: ReleaseStatus;
 }
 
+export interface BrandDealView {
+  id: string;
+  companyId: string;
+  groupId: string;
+  brandName: string;
+  value: number;
+  durationWeeks: number;
+  imageFit: number;
+  status: BrandDealStatus;
+  startWeek: number;
+}
+
+export interface BrandOfferView {
+  id: string;
+  brandName: string;
+  value: number;
+  durationWeeks: number;
+  imageFit: number;
+}
+
 export interface CompanyView {
   id: string;
   name: string;
@@ -99,6 +125,7 @@ export interface CompanyView {
   groups: GroupView[];
   members: MemberView[];
   releases: ReleaseView[];
+  brandDeals: BrandDealView[];
 }
 
 export interface GroupCreateInput {
@@ -114,6 +141,21 @@ export interface ReleaseInput {
   concept: Concept;
   budget: number;
   producerLevel: number;
+}
+
+export interface SocialPromotionInput {
+  groupId: string;
+  spend: number;
+}
+
+export interface BrandDealInput {
+  groupId: string;
+  offerId: string;
+}
+
+export interface PerformanceInput {
+  groupId: string;
+  venue: PerformanceVenue;
 }
 
 export interface EventLogEntry {

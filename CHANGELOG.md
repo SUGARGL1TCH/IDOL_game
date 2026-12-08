@@ -2,6 +2,29 @@
 
 All notable changes to Label Tycoon are documented here. Each playable release is tagged.
 
+## [v0.3] — 2026-12-08 — “Promotion Channels”
+
+### Added
+- Dedicated Promotion tab with social, brand and live-performance sub-panels.
+- Social media campaigns (`POST /api/promote`):
+  - configurable 200–2,000 Cr spend, two campaigns per group per week
+  - hype/fandom gains, chemistry-adjusted scandal chance, reputation and morale penalties
+- Brand deals:
+  - deterministic weekly offer generation (`GET /api/brand-offers?groupId=`)
+  - image-fit acceptance gate, upfront payout, 2–6 week active deals
+  - audience/reputation gains and deal-history tracking
+- Stage performances (`POST /api/performances`):
+  - intimate/theater/arena venues with configured costs, stamina and ticket revenue
+  - live-skill-driven revenue, fandom/hype/reputation growth, one show per group per week
+- Weekly group hype decay and active-deal progress.
+- Vitest suites for social, brand and performance formulas; Jest coverage for the full
+  promotion action set.
+
+### Changed
+- `CompanyView` now includes `brandDeals`.
+- Promotion tab introduces the first in-app section navigation.
+- Web and server version stamps move to v0.3.
+
 ## [v0.2] — 2026-12-08 — “Group & Release”
 
 ### Added

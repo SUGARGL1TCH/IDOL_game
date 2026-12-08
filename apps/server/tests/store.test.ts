@@ -82,4 +82,33 @@ describe('in-memory game store', () => {
     expect(released.revenue).toBeGreaterThan(0);
     expect(advanced.company.groups[0]!.fandom).toBeGreaterThan(3);
   });
+
+  it('runs social campaigns, brand offers and paid performances', () => {
+    const store = new GameStore();
+    store.createCompany(companyInput);
+    store.hireRandomMember();
+    store.hireRandomMember();
+    store.hireRandomMember();
+    const memberIds = store.getState().company!.members.map((member) => member.id);
+    const grouped = store.createGroup('Nova', memberIds);
+    const group = grouped.groups[0]!;
+    const start = grouped.groups[0]!.hype;
+
+    const promoted = store.socialPromote(group.id, 1_000);
+    expect(promoted.groups[0]!.hype).toBeGreaterThan(start);
+    expect(() => store.socialPromote(group.id, 1_000)).not.toThrow();
+    expect(() => store.socialPromote(group.id, 1_000)).toThrow();
+
+    const offers = store.getBrandOffers(group.id);
+    expect(offers).toHaveLength(3);
+    const acceptable = offers.find((offer) => offer.imageFit >= 35);
+    if (acceptable) {
+      const dealState = store.acceptBrandDeal(group.id, acceptable.id);
+      expect(dealState.brandDeals.some((deal) => deal.status === 'ACTIVE')).toBe(true);
+    }
+
+    const performed = store.bookPerformance(group.id, 'INTIMATE');
+    expect(performed.groups[0]!.fandom).toBeGreaterThan(promoted.groups[0]!.fandom);
+    expect(() => store.bookPerformance(group.id, 'INTIMATE')).toThrow();
+  });
 });

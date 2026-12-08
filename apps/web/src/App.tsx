@@ -9,11 +9,13 @@ import {
   PRODUCER_TIERS,
   RELEASE_TYPE_LABELS,
   TRAINING_LABELS,
+  VENUE_LABELS,
   getProducerTier,
   getReleaseTypeConfig,
   getTrainingQuote,
   overallRating,
   productionCost,
+  projectPerformance,
   projectedReleaseWeek,
   traitLabel,
 } from '@label/game-core';
@@ -23,9 +25,11 @@ import {
   DIFFICULTIES,
   FOCUSES,
   GENRES,
+  PERFORMANCE_VENUES,
   PROGRAMS,
   RELEASE_TYPES,
   type Archetype,
+  type BrandOfferView,
   type CompanyCreateInput,
   type Concept,
   type Difficulty,
@@ -33,11 +37,12 @@ import {
   type Genre,
   type GroupView,
   type MemberView,
+  type PerformanceVenue,
   type Program,
   type CompanyView,
   type ReleaseInput,
   type ReleaseType,
-  type ReleaseView,
+  type Stats,
 } from '@label/shared-types';
 import { useGameStore } from './store';
 
@@ -128,7 +133,7 @@ function CompanyCreation() {
           ))}
         </ol>
         <div className="version-stamp">
-          <span className="live-dot" /> v0.2 · Group &amp; Release
+          <span className="live-dot" /> v0.3 · Promotion Channels
         </div>
       </section>
 
@@ -247,6 +252,7 @@ function Dashboard({ company }: { company: CompanyView }) {
   const [trainingMember, setTrainingMember] = useState<MemberView | null>(null);
   const [showGroupForm, setShowGroupForm] = useState(false);
   const [studioGroup, setStudioGroup] = useState<GroupView | null>(null);
+  const [view, setView] = useState<'overview' | 'promotion'>('overview');
   const gameOver = state?.gameOver ?? false;
   const rosterFull = company.members.length >= BALANCE.company.rosterCap;
   const ungroupedCount = company.members.filter((member) => member.groupId === null).length;
@@ -291,6 +297,26 @@ function Dashboard({ company }: { company: CompanyView }) {
       </header>
 
       <main className="dashboard">
+        <nav className="view-tabs" aria-label="Main sections">
+          <button
+            type="button"
+            className={view === 'overview' ? 'active' : ''}
+            onClick={() => setView('overview')}
+          >
+            Overview
+          </button>
+          <button
+            type="button"
+            className={view === 'promotion' ? 'active' : ''}
+            onClick={() => setView('promotion')}
+          >
+            Promotion
+          </button>
+          <span className="view-tabs-note">v0.3 · Promotion Channels</span>
+        </nav>
+
+        {view === 'overview' && (
+          <>
         <section className="overview-row">
           <div className="welcome-card">
             <div>
@@ -394,13 +420,13 @@ function Dashboard({ company }: { company: CompanyView }) {
 
             <section className="panel tip-panel">
               <div className="panel-kicker">NEXT UP</div>
-              <h3>Promotion channels</h3>
-              <p>v0.3 adds social campaigns, brand deals and paid stage performances.</p>
+              <h3>Schedule manager</h3>
+              <p>v0.4 turns the calendar into a planning game: book festivals, fan meetings and rehearsals.</p>
               <div className="roadmap-line">
-                <span className="done">Roster</span>
                 <span className="done">Groups</span>
                 <span className="done">Release</span>
-                <span>Promotion</span>
+                <span className="done">Promotion</span>
+                <span>Schedule</span>
                 <span>Awards</span>
               </div>
             </section>
@@ -478,6 +504,10 @@ function Dashboard({ company }: { company: CompanyView }) {
             <ReleaseList company={company} />
           </div>
         </section>
+          </>
+        )}
+
+        {view === 'promotion' && <PromotionView company={company} />}
       </main>
 
       {trainingMember && (
@@ -605,6 +635,303 @@ function MemberCard({
       </div>
     </article>
   );
+}
+
+function PromotionView({ company }: { company: CompanyView }) {
+  const {
+    busy,
+    promote,
+    fetchBrandOffers,
+    acceptBrandDeal,
+    bookPerformance,
+    advance,
+  } = useGameStore();
+  const [groupId, setGroupId] = useState(company.groups[0]?.id ?? '');
+  const [spend, setSpend] = useState(800);
+  const [offers, setOffers] = useState<BrandOfferView[]>([]);
+  const [offersLoading, setOffersLoading] = useState(false);
+  const [venue, setVenue] = useState<PerformanceVenue>('THEATER');
+  const group = company.groups.find((item) => item.id === groupId) ?? company.groups[0];
+  const members = group
+    ? company.members.filter((member) => member.groupId === group.id)
+    : [];
+  const groupStats = averageMemberStats(members);
+  const liveDeal = group
+    ? company.brandDeals.find((deal) => deal.groupId === group.id && deal.status === 'ACTIVE')
+    : undefined;
+
+  useEffect(() => {
+    if (!group) {
+      setOffers([]);
+      return;
+    }
+    let active = true;
+    setOffersLoading(true);
+    void fetchBrandOffers(group.id).then((next) => {
+      if (active) {
+        setOffers(next);
+        setOffersLoading(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [group?.id, company.week, fetchBrandOffers]);
+
+  if (!group) {
+    return (
+      <section className="panel empty-promotion">
+        <div className="empty-icon">✦</div>
+        <h2>No lineup to promote</h2>
+        <p>Form a group from the Overview tab before booking campaigns or stages.</p>
+      </section>
+    );
+  }
+
+  const social = BALANCE.promotion.social;
+  const selectedProjection = projectPerformance(venue, groupStats, group);
+  const minGroupStamina = members.length ? Math.min(...members.map((member) => member.stamina)) : 0;
+  const performanceReady =
+    company.cash >= selectedProjection.cost && minGroupStamina >= selectedProjection.staminaCost;
+
+  return (
+    <div className="promotion-view">
+      <section className="promo-hero">
+        <div>
+          <div className="panel-kicker">PROMOTION DEPARTMENT</div>
+          <h2>Turn attention into momentum.</h2>
+          <p>
+            Hype fades every week. Stack social campaigns, brand deals and stage shows to keep
+            the group in the conversation.
+          </p>
+          <div className="promo-group-picker">
+            <label>
+              <span>Active group</span>
+              <select value={group.id} onChange={(event) => setGroupId(event.target.value)}>
+                {company.groups.map((item) => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
+                ))}
+              </select>
+            </label>
+            <div className="promo-group-stats">
+              <span>Hype <strong>{formatNumber(group.hype)}</strong></span>
+              <span>Fandom <strong>{formatNumber(group.fandom)}</strong></span>
+              <span>Image <strong>{group.image}</strong></span>
+              <span>Chemistry <strong>{group.chemistry}</strong></span>
+            </div>
+          </div>
+        </div>
+        <div className="promo-hero-actions">
+          <span className="count-pill">Week {company.week}</span>
+          <button
+            type="button"
+            className="secondary-btn"
+            disabled={busy !== null}
+            onClick={() => void advance()}
+          >
+            {busy === 'advance' ? 'Closing the week…' : 'Advance week →'}
+          </button>
+        </div>
+      </section>
+
+      <div className="promotion-grid">
+        <section className="panel promo-panel">
+          <div className="panel-heading">
+            <div>
+              <div className="panel-kicker">CHANNEL 01</div>
+              <h2>Social media</h2>
+            </div>
+            <span className="count-pill">{social.maxPerGroupPerWeek}/week</span>
+          </div>
+          <p className="promo-copy">
+            Paid posts, teaser clips and fan engagement. Bigger spends reach further — and invite
+            more scandal risk.
+          </p>
+          <label className="field budget-field">
+            <span>Campaign spend · {formatCr(spend)}</span>
+            <input
+              type="range"
+              min={social.minSpend}
+              max={social.maxSpend}
+              step={100}
+              value={spend}
+              onChange={(event) => setSpend(Number(event.target.value))}
+            />
+            <small>{formatCr(social.minSpend)} — {formatCr(social.maxSpend)}</small>
+          </label>
+          <div className="promo-note">
+            <span>Expected lift</span>
+            <strong>+{(spend * social.hypePerCr).toFixed(1)} hype</strong>
+            <strong>+{(spend * social.fandomPerCr).toFixed(1)} fandom</strong>
+          </div>
+          <button
+            type="button"
+            className="primary-btn big"
+            disabled={busy !== null || company.cash < spend}
+            onClick={() => void promote(group.id, spend)}
+          >
+            {busy === 'promote' ? 'Posting…' : `Run campaign · ${formatCr(spend)}`}
+          </button>
+          <p className="fine-print">
+            Scandal risk rises with spend and falls with chemistry. A scandal costs reputation and morale.
+          </p>
+        </section>
+
+        <section className="panel promo-panel">
+          <div className="panel-heading">
+            <div>
+              <div className="panel-kicker">CHANNEL 02</div>
+              <h2>Brand deals</h2>
+            </div>
+            <span className="count-pill">{liveDeal ? '1 active' : 'Open'}</span>
+          </div>
+          <p className="promo-copy">
+            Brands pay upfront. Image fit below {BALANCE.promotion.brand.minImageFit} is a hard pass.
+          </p>
+          {liveDeal && (
+            <div className="active-deal">
+              <span>ACTIVE</span>
+              <strong>{liveDeal.brandName}</strong>
+              <small>{formatCr(liveDeal.value)} · {liveDeal.durationWeeks} weeks · fit {liveDeal.imageFit}</small>
+            </div>
+          )}
+          <div className="offer-list">
+            {offersLoading ? (
+              <p className="muted">Calling brand partners…</p>
+            ) : offers.length ? (
+              offers.map((offer) => {
+                const acceptable = offer.imageFit >= BALANCE.promotion.brand.minImageFit;
+                return (
+                  <article className="offer-card" key={offer.id}>
+                    <div>
+                      <h3>{offer.brandName}</h3>
+                      <p>{offer.durationWeeks} weeks · image fit {offer.imageFit}</p>
+                    </div>
+                    <div className="offer-value">
+                      <strong>{formatCr(offer.value)}</strong>
+                      <button
+                        type="button"
+                        className={`small-btn ${acceptable ? '' : 'muted-btn'}`}
+                        disabled={Boolean(liveDeal) || !acceptable || busy !== null}
+                        onClick={async () => {
+                          await acceptBrandDeal(group.id, offer.id);
+                          setOffers(await fetchBrandOffers(group.id));
+                        }}
+                      >
+                        {!acceptable ? 'Pass' : liveDeal ? 'Locked' : busy === 'brandDeal' ? 'Signing…' : 'Accept'}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })
+            ) : (
+              <p className="muted">No offers this week.</p>
+            )}
+          </div>
+          <p className="fine-print">Offers refresh each week. One active deal per group.</p>
+        </section>
+
+        <section className="panel promo-panel">
+          <div className="panel-heading">
+            <div>
+              <div className="panel-kicker">CHANNEL 03</div>
+              <h2>Performances</h2>
+            </div>
+            <span className="count-pill">1/week</span>
+          </div>
+          <p className="promo-copy">
+            Live skill drives ticket revenue. Every member spends stamina, so plan around training.
+          </p>
+          <div className="venue-list">
+            {PERFORMANCE_VENUES.map((item) => {
+              const projection = projectPerformance(item, groupStats, group);
+              const canAfford = company.cash >= projection.cost;
+              const minStamina = members.length ? Math.min(...members.map((member) => member.stamina)) : 0;
+              const tooTired = minStamina < projection.staminaCost;
+              return (
+                <button
+                  type="button"
+                  key={item}
+                  className={`venue-card ${venue === item ? 'selected' : ''}`}
+                  onClick={() => setVenue(item)}
+                >
+                  <div>
+                    <strong>{VENUE_LABELS[item]}</strong>
+                    <small>Live skill {projection.liveSkill} · ⚡ {projection.staminaCost}/member</small>
+                  </div>
+                  <div>
+                    <span>{formatCr(projection.cost)}</span>
+                    <small>est. {formatCr(projection.estimatedRevenue)}</small>
+                  </div>
+                  {(!canAfford || tooTired) && (
+                    <em>{!canAfford ? 'Need cash' : 'Too tired'}</em>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            className="primary-btn big"
+            disabled={busy !== null || !performanceReady}
+            onClick={() => void bookPerformance(group.id, venue)}
+          >
+            {busy === 'performance'
+              ? 'On stage…'
+              : !performanceReady
+                ? 'Not enough cash or stamina'
+                : `Book ${VENUE_LABELS[venue]} · ${formatCr(BALANCE.promotion.performance.venues[venue].cost)}`}
+          </button>
+          <p className="fine-print">Performance rewards resolve immediately and include ticket revenue.</p>
+        </section>
+      </div>
+
+      {company.brandDeals.length > 0 && (
+        <section className="panel deal-history">
+          <div className="panel-heading">
+            <div>
+              <div className="panel-kicker">PARTNERSHIPS</div>
+              <h2>Brand history</h2>
+            </div>
+            <span className="count-pill">{company.brandDeals.length} deals</span>
+          </div>
+          <div className="deal-history-list">
+            {company.brandDeals.map((deal) => (
+              <div className="deal-chip" key={deal.id}>
+                <strong>{deal.brandName}</strong>
+                <span>{company.groups.find((item) => item.id === deal.groupId)?.name ?? '—'}</span>
+                <span>{formatCr(deal.value)}</span>
+                <em className={deal.status.toLowerCase()}>{deal.status}</em>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function averageMemberStats(members: MemberView[]): Stats {
+  if (members.length === 0) {
+    return { vocal: 0, dance: 0, rap: 0, visual: 0, charisma: 0 };
+  }
+  const total = members.reduce(
+    (sum, member) => ({
+      vocal: sum.vocal + member.stats.vocal,
+      dance: sum.dance + member.stats.dance,
+      rap: sum.rap + member.stats.rap,
+      visual: sum.visual + member.stats.visual,
+      charisma: sum.charisma + member.stats.charisma,
+    }),
+    { vocal: 0, dance: 0, rap: 0, visual: 0, charisma: 0 },
+  );
+  return {
+    vocal: Math.round(total.vocal / members.length),
+    dance: Math.round(total.dance / members.length),
+    rap: Math.round(total.rap / members.length),
+    visual: Math.round(total.visual / members.length),
+    charisma: Math.round(total.charisma / members.length),
+  };
 }
 
 function GroupCard({

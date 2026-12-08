@@ -5,7 +5,7 @@
  */
 
 export const BALANCE = {
-  version: '0.2.0',
+  version: '0.3.0',
   currency: 'Cr',
 
   company: {
@@ -219,6 +219,74 @@ export const BALANCE = {
     REBEL: { label: 'Rebel' },
   },
 
+  promotion: {
+    social: {
+      minSpend: 200,
+      maxSpend: 2_000,
+      maxPerGroupPerWeek: 2,
+      hypePerCr: 0.012,
+      fandomPerCr: 0.004,
+      baseScandalChance: 0.02,
+      spendScandalChance: 0.07,
+      chemistryScandalReduction: 0.0015,
+      scandalReputationPenalty: 3,
+      scandalMoralePenalty: 4,
+      scandalHypeMultiplier: 0.4,
+      scandalFandomMultiplier: 0.5,
+      hypeCap: 100,
+    },
+    brand: {
+      offerCount: 3,
+      minValue: 5_000,
+      maxValue: 50_000,
+      minImageFit: 35,
+      minDurationWeeks: 2,
+      maxDurationWeeks: 6,
+      hypeDivisor: 3_000,
+      fandomDivisor: 6_000,
+      reputationDivisor: 20_000,
+      imageWeight: 90,
+      fandomWeight: 75,
+      hypeWeight: 120,
+      randomWeight: 7_000,
+    },
+    performance: {
+      venues: {
+        INTIMATE: {
+          label: 'Intimate club',
+          cost: 3_000,
+          staminaCost: 10,
+          baseRevenue: 4_500,
+          baseFandom: 3,
+          baseHype: 4,
+          reputation: 1,
+        },
+        THEATER: {
+          label: 'Theater show',
+          cost: 6_000,
+          staminaCost: 16,
+          baseRevenue: 10_000,
+          baseFandom: 5,
+          baseHype: 7,
+          reputation: 2,
+        },
+        ARENA: {
+          label: 'Arena concert',
+          cost: 10_000,
+          staminaCost: 24,
+          baseRevenue: 18_000,
+          baseFandom: 9,
+          baseHype: 12,
+          reputation: 4,
+        },
+      },
+      liveSkillWeights: { dance: 0.5, vocal: 0.3, charisma: 0.2 },
+      revenueRngSwing: 0.1,
+      maxPerGroupPerWeek: 1,
+    },
+    weeklyHypeDecay: 0.08,
+  },
+
   week: {
     moraleRecovery: 1,
     moralePenaltyWhenBroke: -4,
@@ -261,3 +329,7 @@ export const RELEASE_TYPE_LABELS = Object.fromEntries(
 ) as Record<keyof typeof BALANCE.production.types, string>;
 
 export const PRODUCER_TIERS = BALANCE.production.producerTiers;
+
+export const VENUE_LABELS = Object.fromEntries(
+  Object.entries(BALANCE.promotion.performance.venues).map(([key, value]) => [key, value.label]),
+) as Record<keyof typeof BALANCE.promotion.performance.venues, string>;

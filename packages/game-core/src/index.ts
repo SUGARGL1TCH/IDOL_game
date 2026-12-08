@@ -3,4 +3,5 @@ export * from './rng';
 export * from './members';
 export * from './group';
 export * from './production';
+export * from './promotion';
 export * from './economy';

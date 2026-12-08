@@ -1,8 +1,10 @@
 import { create } from 'zustand';
 import type {
+  BrandOfferView,
   CompanyCreateInput,
   GameStateView,
   GroupCreateInput,
+  PerformanceVenue,
   Program,
   ReleaseInput,
 } from '@label/shared-types';
@@ -19,6 +21,10 @@ interface GameStore {
   train: (memberId: string, program: Program) => Promise<void>;
   createGroup: (input: GroupCreateInput) => Promise<void>;
   produceRelease: (input: ReleaseInput) => Promise<void>;
+  promote: (groupId: string, spend: number) => Promise<void>;
+  fetchBrandOffers: (groupId: string) => Promise<BrandOfferView[]>;
+  acceptBrandDeal: (groupId: string, offerId: string) => Promise<void>;
+  bookPerformance: (groupId: string, venue: PerformanceVenue) => Promise<void>;
   advance: () => Promise<void>;
   reset: () => Promise<void>;
   clearError: () => void;
@@ -98,6 +104,49 @@ export const useGameStore = create<GameStore>((set) => ({
           body: JSON.stringify(input),
         }),
       'release',
+    ),
+  promote: (groupId, spend) =>
+    run(
+      set,
+      () =>
+        apiRequest<GameStateView>('/api/promote', {
+          method: 'POST',
+          body: JSON.stringify({ groupId, spend }),
+        }),
+      'promote',
+    ),
+  fetchBrandOffers: async (groupId) => {
+    try {
+      const result = await apiRequest<{ offers: BrandOfferView[] }>(
+        `/api/brand-offers?groupId=${encodeURIComponent(groupId)}`,
+      );
+      return result.offers;
+    } catch (error) {
+      set({
+        error: error instanceof ApiError ? error.message : 'Could not load brand offers.',
+      });
+      return [];
+    }
+  },
+  acceptBrandDeal: (groupId, offerId) =>
+    run(
+      set,
+      () =>
+        apiRequest<GameStateView>('/api/brand-deals', {
+          method: 'POST',
+          body: JSON.stringify({ groupId, offerId }),
+        }),
+      'brandDeal',
+    ),
+  bookPerformance: (groupId, venue) =>
+    run(
+      set,
+      () =>
+        apiRequest<GameStateView>('/api/performances', {
+          method: 'POST',
+          body: JSON.stringify({ groupId, venue }),
+        }),
+      'performance',
     ),
   advance: () => run(set, () => apiRequest<GameStateView>('/api/advance', { method: 'POST' }), 'advance'),
   reset: () => run(set, () => apiRequest<GameStateView>('/api/reset', { method: 'POST' }), 'reset'),

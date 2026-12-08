@@ -7,6 +7,7 @@ import {
   DIFFICULTIES,
   FOCUSES,
   GENRES,
+  PERFORMANCE_VENUES,
   PROGRAMS,
   RELEASE_TYPES,
 } from '@label/shared-types';
@@ -41,6 +42,21 @@ const releaseInput = z.object({
   concept: z.enum(CONCEPTS),
   budget: z.number().int().positive(),
   producerLevel: z.number().int().min(1).max(5),
+});
+
+const promoteInput = z.object({
+  groupId: z.string().min(1),
+  spend: z.number().int().positive(),
+});
+
+const brandDealInput = z.object({
+  groupId: z.string().min(1),
+  offerId: z.string().min(1),
+});
+
+const performanceInput = z.object({
+  groupId: z.string().min(1),
+  venue: z.enum(PERFORMANCE_VENUES),
 });
 
 export function buildServer() {
@@ -85,6 +101,29 @@ export function buildServer() {
   app.post('/api/releases', async (request) => {
     const input = releaseInput.parse(request.body);
     gameStore.produceRelease(input);
+    return gameStore.getState();
+  });
+
+  app.post('/api/promote', async (request) => {
+    const input = promoteInput.parse(request.body);
+    gameStore.socialPromote(input.groupId, input.spend);
+    return gameStore.getState();
+  });
+
+  app.get('/api/brand-offers', async (request) => {
+    const query = z.object({ groupId: z.string().min(1) }).parse(request.query);
+    return { offers: gameStore.getBrandOffers(query.groupId) };
+  });
+
+  app.post('/api/brand-deals', async (request) => {
+    const input = brandDealInput.parse(request.body);
+    gameStore.acceptBrandDeal(input.groupId, input.offerId);
+    return gameStore.getState();
+  });
+
+  app.post('/api/performances', async (request) => {
+    const input = performanceInput.parse(request.body);
+    gameStore.bookPerformance(input.groupId, input.venue);
     return gameStore.getState();
   });
 

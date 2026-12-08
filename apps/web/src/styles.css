@@ -1177,6 +1177,380 @@ select:focus {
   font-weight: 800;
 }
 
+/* ---------- Navigation & promotion ---------- */
+
+.view-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  padding: 0.3rem;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--white);
+  box-shadow: var(--shadow-sm);
+  width: fit-content;
+}
+
+.view-tabs button {
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  border-radius: 8px;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.view-tabs button:hover {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.view-tabs button.active {
+  background: var(--ink);
+  color: var(--white);
+}
+
+.view-tabs-note {
+  font-family: "Courier New", monospace;
+  font-size: 0.58rem;
+  color: var(--ink-soft);
+  margin: 0 0.6rem 0 0.4rem;
+  white-space: nowrap;
+}
+
+.promotion-view {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.promo-hero {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  align-items: flex-end;
+  background:
+    radial-gradient(circle at 85% 20%, rgba(31, 191, 146, 0.3), transparent 18rem),
+    radial-gradient(circle at 10% 90%, rgba(108, 92, 231, 0.35), transparent 22rem),
+    var(--ink);
+  color: var(--white);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  padding: clamp(1.2rem, 2.5vw, 1.8rem);
+  box-shadow: var(--shadow);
+}
+
+.promo-hero .panel-kicker {
+  color: var(--mint);
+}
+
+.promo-hero h2 {
+  margin-bottom: 0.5rem;
+  font-size: clamp(1.8rem, 3vw, 2.6rem);
+}
+
+.promo-hero p {
+  color: rgba(255, 254, 250, 0.72);
+  line-height: 1.55;
+  max-width: 60ch;
+  margin-bottom: 1rem;
+}
+
+.promo-group-picker {
+  display: flex;
+  align-items: end;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.promo-group-picker label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 13rem;
+}
+
+.promo-group-picker label span {
+  font-family: "Courier New", monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.promo-group-picker select {
+  background: var(--white);
+  color: var(--ink);
+}
+
+.promo-group-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.promo-group-stats span {
+  font-size: 0.66rem;
+  color: rgba(255, 254, 250, 0.65);
+  border: 1px solid rgba(255, 254, 250, 0.25);
+  border-radius: 99px;
+  padding: 0.25rem 0.5rem;
+}
+
+.promo-group-stats strong {
+  color: var(--white);
+}
+
+.promo-hero-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  align-items: flex-end;
+  flex: 0 0 auto;
+}
+
+.promo-hero-actions .count-pill {
+  background: rgba(255, 254, 250, 0.12);
+  color: var(--white);
+  border-color: rgba(255, 254, 250, 0.35);
+}
+
+.promotion-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.promo-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.promo-panel .panel-heading {
+  align-items: start;
+}
+
+.promo-panel .panel-heading h2 {
+  font-size: 1.45rem;
+}
+
+.promo-copy {
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  line-height: 1.55;
+  margin-bottom: 1rem;
+}
+
+.promo-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.8rem;
+  background: var(--mint-soft);
+  border: 1.5px solid rgba(23, 20, 47, 0.18);
+  border-radius: 10px;
+  padding: 0.6rem 0.7rem;
+  margin: 0.7rem 0;
+  font-size: 0.68rem;
+  align-items: center;
+}
+
+.promo-note span {
+  color: var(--ink-soft);
+  margin-right: auto;
+}
+
+.promo-panel .primary-btn.big {
+  margin-top: auto;
+}
+
+.fine-print {
+  font-size: 0.62rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+  margin: 0.6rem 0 0;
+}
+
+.offer-list,
+.venue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-bottom: 0.8rem;
+}
+
+.offer-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  border: 1.5px solid rgba(23, 20, 47, 0.18);
+  background: var(--paper);
+  border-radius: 10px;
+  padding: 0.55rem 0.65rem;
+}
+
+.offer-card h3 {
+  margin: 0 0 0.1rem;
+  font-size: 0.8rem;
+}
+
+.offer-card p {
+  margin: 0;
+  font-size: 0.62rem;
+  color: var(--ink-soft);
+}
+
+.offer-value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+
+.offer-value strong {
+  font-size: 0.78rem;
+  color: #007e61;
+}
+
+.muted-btn {
+  background: rgba(23, 20, 47, 0.06);
+  color: var(--ink-soft);
+  box-shadow: none;
+}
+
+.active-deal {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--amber-soft);
+  padding: 0.55rem 0.7rem;
+  margin-bottom: 0.65rem;
+}
+
+.active-deal > span {
+  font-family: "Courier New", monospace;
+  font-size: 0.54rem;
+  font-weight: 800;
+  color: #8e5b00;
+  letter-spacing: 0.1em;
+}
+
+.active-deal strong {
+  font-size: 0.82rem;
+}
+
+.active-deal small {
+  font-size: 0.62rem;
+  color: var(--ink-soft);
+}
+
+.venue-card {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border: 1.5px solid rgba(23, 20, 47, 0.18);
+  background: var(--paper);
+  border-radius: 10px;
+  padding: 0.55rem 0.65rem;
+  color: var(--ink);
+  text-align: left;
+  align-items: center;
+  position: relative;
+}
+
+.venue-card.selected {
+  border-color: var(--ink);
+  background: var(--violet-soft);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.venue-card div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.08rem;
+}
+
+.venue-card strong {
+  font-size: 0.76rem;
+}
+
+.venue-card small {
+  font-size: 0.6rem;
+  color: var(--ink-soft);
+}
+
+.venue-card div:last-of-type {
+  text-align: right;
+}
+
+.venue-card div:last-of-type span {
+  font-weight: 800;
+  font-size: 0.72rem;
+}
+
+.venue-card em {
+  position: absolute;
+  top: -0.35rem;
+  right: 0.3rem;
+  background: var(--danger);
+  color: var(--white);
+  font-size: 0.52rem;
+  font-style: normal;
+  font-weight: 800;
+  border-radius: 99px;
+  padding: 0.1rem 0.35rem;
+}
+
+.deal-history {
+  margin-top: 0.25rem;
+}
+
+.deal-history-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.deal-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 1px solid rgba(23, 20, 47, 0.2);
+  background: var(--paper);
+  border-radius: 99px;
+  padding: 0.3rem 0.6rem;
+  font-size: 0.64rem;
+}
+
+.deal-chip span {
+  color: var(--ink-soft);
+}
+
+.deal-chip em {
+  font-style: normal;
+  font-family: "Courier New", monospace;
+  font-size: 0.52rem;
+  font-weight: 800;
+  border-radius: 99px;
+  padding: 0.08rem 0.3rem;
+}
+
+.deal-chip em.active { background: var(--mint-soft); }
+.deal-chip em.completed { background: var(--paper-deep); color: var(--ink-soft); }
+
+.empty-promotion {
+  text-align: center;
+  padding: 3rem 1rem;
+}
+
+.empty-promotion p {
+  color: var(--ink-soft);
+}
+
 /* ---------- Modal ---------- */
 
 .modal-backdrop {
@@ -1525,7 +1899,8 @@ select:focus {
 
   .overview-row,
   .main-grid,
-  .groups-section {
+  .groups-section,
+  .promotion-grid {
     grid-template-columns: 1fr;
   }
 
@@ -1566,6 +1941,25 @@ select:focus {
   .welcome-card {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .promo-hero {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .promo-hero-actions {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .view-tabs {
+    width: 100%;
+  }
+
+  .view-tabs-note {
+    display: none;
   }
 
   .welcome-actions {
