@@ -4,9 +4,9 @@ A browser-based entertainment-company management game. Build a label, sign talen
 train artists and — as the version roadmap unlocks — form groups, release music,
 promote, perform and win awards.
 
-**Current release: v0.8 — “Market Trends & Balance”**
+**Current release: v0.9 — “Polish & 2D Presentation”**
 
-## What works in v0.8
+## What works in v0.9
 
 - React + TypeScript + Vite company creation flow
   - name, emblem preset, focus, genre, archetype, difficulty
@@ -76,12 +76,22 @@ promote, perform and win awards.
   - result: 20/20 simulated competent players survive 104 weeks
 - Difficulty modifiers remain wired through cash, salary, training, talent quality
   and rival aggression
+- Canvas-first 2D presentation:
+  - animated office desk, training room, stage, red carpet and schedule-board scenes
+  - scenes transition with tabs and are reused in the training modal
+- Procedural Web Audio sound design:
+  - UI clicks, error tone and award stinger
+  - royalty-free (generated in-browser), with a persistent mute toggle
+- First-week guided tutorial:
+  - five steps from hiring through advance-week
+  - direct action buttons, progress dots, skip/finish and reopen via Guide
+- Custom hover tooltips for chemistry, hype, fandom and key mechanics
 - Advancing the week resolves the player and all rivals, then runs shared awards
 - Event Log showing the last 20 resolved world events
 - All economy numbers live in `packages/game-core/src/balance.config.ts`
 - Vitest tests for game-core (including balance simulation), Jest for backend auth
 
-## Run v0.8 locally
+## Run v0.9 locally
 
 Requirements: Node.js 20+, npm 10+, PostgreSQL 14+ and Redis 5+.
 
@@ -129,15 +139,17 @@ packages/game-core   Pure game formulas + balance config + Vitest tests
 packages/shared-types  Serialisable client/server contracts
 ```
 
-## Playtest checklist (v0.8)
+## Playtest checklist (v0.9)
 
-1. Log in with the demo account and inspect the market ticker.
-2. Note the dominant genre/concept and the market modifier.
-3. Compose a release that matches the trend; confirm the alignment bonus preview.
-4. Release a mismatched track and compare its streams/revenue.
-5. Advance weeks and watch the market rotate in the ticker/history.
-6. Run `npm test` and inspect the 20-run balance simulation output.
-7. Advance toward two in-game years while playing efficiently; confirm no bankruptcy.
+1. Log in as a first-time guest and confirm the first-week guide appears.
+2. Follow the five guide steps: hire 2 artists, form a group, compose, open Promotion,
+   and advance the week.
+3. Confirm the guide finishes and stays dismissed after reload (the Guide button reopens it).
+4. Switch tabs and watch the canvas scenes: office → stage → board → red carpet.
+5. Open a training modal and confirm the training-room scene appears.
+6. Toggle sound, click around, and confirm the award stinger fires on a ceremony result.
+7. Hover chemistry/hype/fandom labels and inspect the tooltips.
+8. Full loop: hire → train → group → release → promote → advance → awards.
 
 ## Roadmap
 

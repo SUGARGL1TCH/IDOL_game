@@ -2,6 +2,28 @@
 
 All notable changes to Label Tycoon are documented here. Each playable release is tagged.
 
+## [v0.9] — 2026-12-08 — “Polish & 2D Presentation”
+
+### Added
+- Plain-canvas animated scenes (no external sprites):
+  - office desk with skyline, monitor equalizer and bobbing characters
+  - training room with mirror, barre and choreography
+  - stage with moving spotlights, curtains, singer, speakers and crowd
+  - red carpet with photographers, flashes, trophy and award backdrop
+  - schedule board with pinned weekly notes
+- Scene transitions tied to section tabs and the training modal.
+- Procedural Web Audio sound system:
+  - UI click, error cue and multi-note award stinger
+  - royalty-free (generated at runtime) and persisted mute toggle
+- Five-step first-week tutorial with direct action buttons, completion dots,
+  skip/finish and persistent dismissal; reopenable from the Guide button.
+- Custom tooltips for chemistry, hype, fandom and related mechanics.
+- Responsive topbar restructuring for smaller desktops.
+
+### Changed
+- Version stamps move to v0.9.
+- Tutorial and scene layers respect modal stacking so onboarding never blocks dialogs.
+
 ## [v0.8] — 2026-12-08 — “Market Trends & Balance”
 
 ### Added

@@ -56,6 +56,14 @@ import {
 } from '@label/shared-types';
 import { useGameStore } from './store';
 import { connectSocket, disconnectSocket, type RealtimeEvent } from './socket';
+import { SceneCanvas } from './components/SceneCanvas';
+import {
+  isSoundEnabled,
+  playAwardStinger,
+  playClick,
+  playError,
+  setSoundEnabled,
+} from './sound';
 
 const EMBLEMS = ['✦', '♛', '◈', '☾', '⚡', '✹', '❖', '♬'];
 const STAT_LABELS: Record<keyof MemberView['stats'], string> = {
@@ -78,6 +86,19 @@ export function App() {
   }, [init]);
 
   useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('button')) playClick();
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, []);
+
+  useEffect(() => {
+    if (error) playError();
+  }, [error]);
+
+  useEffect(() => {
     if (!user || !state?.world?.id) {
       disconnectSocket();
       return;
@@ -95,6 +116,7 @@ export function App() {
         void store.refresh();
       } else if (event === 'award:results') {
         store.notify('The Starlight Awards results are in.');
+        playAwardStinger();
         void store.refresh();
       } else if (event === 'rival:event') {
         const rival = payload as { masked?: boolean; message?: string; messages?: string[] };
@@ -195,7 +217,7 @@ function AuthScreen() {
           <span>◈ Live WebSocket updates</span>
         </div>
         <div className="version-stamp">
-          <span className="live-dot" /> v0.8 · Market Trends &amp; Balance
+          <span className="live-dot" /> v0.9 · Polish &amp; 2D Presentation
         </div>
       </section>
 
@@ -507,7 +529,7 @@ function CompanyCreation() {
           ))}
         </ol>
         <div className="version-stamp">
-          <span className="live-dot" /> v0.8 · Market Trends &amp; Balance
+          <span className="live-dot" /> v0.9 · Polish &amp; 2D Presentation
         </div>
       </section>
 
@@ -635,6 +657,21 @@ function Dashboard({ company }: { company: CompanyView }) {
   const [showGroupForm, setShowGroupForm] = useState(false);
   const [studioGroup, setStudioGroup] = useState<GroupView | null>(null);
   const [view, setView] = useState<'overview' | 'promotion' | 'schedule' | 'awards'>('overview');
+  const [showTutorial, setShowTutorial] = useState(() => {
+    try {
+      return localStorage.getItem('label-tycoon-tutorial') !== 'done';
+    } catch {
+      return true;
+    }
+  });
+  const scene =
+    view === 'promotion'
+      ? 'stage'
+      : view === 'schedule'
+        ? 'board'
+        : view === 'awards'
+          ? 'redcarpet'
+          : 'office';
   const gameOver = state?.gameOver ?? false;
   const rosterFull = company.members.length >= BALANCE.company.rosterCap;
   const ungroupedCount = company.members.filter((member) => member.groupId === null).length;
@@ -678,6 +715,10 @@ function Dashboard({ company }: { company: CompanyView }) {
             </span>
           )}
           <span className="save-state"><span className="live-dot" /> CLOUD SAVE</span>
+          <SoundToggle />
+          <button type="button" className="ghost-btn" onClick={() => setShowTutorial(true)}>
+            Guide
+          </button>
           <button type="button" className="ghost-btn" onClick={confirmReset}>
             Restart label
           </button>
@@ -717,8 +758,10 @@ function Dashboard({ company }: { company: CompanyView }) {
           >
             Awards
           </button>
-          <span className="view-tabs-note">v0.8 · Market Trends &amp; Balance</span>
+          <span className="view-tabs-note">v0.9 · Polish &amp; 2D Presentation</span>
         </nav>
+
+        <SceneCanvas scene={scene} />
 
         {view === 'overview' && (
           <>
@@ -959,6 +1002,28 @@ function Dashboard({ company }: { company: CompanyView }) {
         />
       )}
 
+      {showTutorial && (
+        <TutorialPanel
+          company={company}
+          view={view}
+          onView={setView}
+          onHire={() => void hire()}
+          onFormGroup={() => setShowGroupForm(true)}
+          onCompose={() => setStudioGroup(company.groups[0] ?? null)}
+          onAdvance={() => void advance()}
+          onClose={(finished) => {
+            setShowTutorial(false);
+            if (finished) {
+              try {
+                localStorage.setItem('label-tycoon-tutorial', 'done');
+              } catch {
+                // localStorage may be unavailable.
+              }
+            }
+          }}
+        />
+      )}
+
       {gameOver && (
         <div className="gameover-overlay">
           <div className="gameover-card">
@@ -1045,6 +1110,126 @@ function MemberCard({
         </button>
       </div>
     </article>
+  );
+}
+
+function SoundToggle() {
+  const [enabled, setEnabled] = useState(isSoundEnabled());
+  return (
+    <button
+      type="button"
+      className="sound-toggle"
+      aria-pressed={enabled}
+      title={enabled ? 'Mute sound' : 'Enable sound'}
+      onClick={() => {
+        const next = !enabled;
+        setEnabled(next);
+        setSoundEnabled(next);
+      }}
+    >
+      {enabled ? '♪' : '♪̸'}
+    </button>
+  );
+}
+
+function TutorialPanel({
+  company,
+  view,
+  onView,
+  onHire,
+  onFormGroup,
+  onCompose,
+  onAdvance,
+  onClose,
+}: {
+  company: CompanyView;
+  view: string;
+  onView: (view: 'overview' | 'promotion' | 'schedule' | 'awards') => void;
+  onHire: () => void;
+  onFormGroup: () => void;
+  onCompose: () => void;
+  onAdvance: () => void;
+  onClose: (finished: boolean) => void;
+}) {
+  const [step, setStep] = useState(0);
+  const steps = [
+    {
+      title: 'Sign your first artists',
+      text: 'Hire at least two artists from this week’s talent pool. Their stats and traits shape everything.',
+      action: 'Hire an artist',
+      complete: company.members.length >= 2,
+      run: onHire,
+    },
+    {
+      title: 'Form a lineup',
+      text: 'Create a group of 2–24 artists. Chemistry comes from stats, traits and archetype.',
+      action: 'Open group builder',
+      complete: company.groups.length > 0,
+      run: onFormGroup,
+    },
+    {
+      title: 'Record something',
+      text: 'Compose a single or album. Pick a budget, producer and a concept that fits the market.',
+      action: 'Open studio',
+      complete: company.releases.length > 0,
+      run: onCompose,
+    },
+    {
+      title: 'Build the noise',
+      text: 'Run a social campaign or book a brand deal. Hype decays every week, so timing matters.',
+      action: 'Open Promotion',
+      complete: view === 'promotion',
+      run: () => onView('promotion'),
+    },
+    {
+      title: 'Close the week',
+      text: 'Advance time. Upkeep is paid, releases resolve, events fire and the market rotates.',
+      action: 'Advance week',
+      complete: company.week > 1,
+      run: onAdvance,
+    },
+  ];
+  const current = steps[step]!;
+  return (
+    <aside className="tutorial-card" aria-label="First week guide">
+      <div className="tutorial-head">
+        <span>FIRST WEEK GUIDE</span>
+        <button type="button" className="tutorial-close" onClick={() => onClose(true)} aria-label="Skip tutorial">×</button>
+      </div>
+      <div className="tutorial-step-row">
+        <span className="tutorial-count">{step + 1}/5</span>
+        <div className="tutorial-dots">
+          {steps.map((item, index) => (
+            <i
+              key={item.title}
+              className={`${index === step ? 'active' : ''} ${item.complete ? 'complete' : ''}`}
+            />
+          ))}
+        </div>
+      </div>
+      <h3>{current.title}</h3>
+      <p>{current.text}</p>
+      <div className="tutorial-actions">
+        <button type="button" className="small-btn" onClick={current.run}>
+          {current.complete ? '✓ Done — repeat' : current.action}
+        </button>
+        {step > 0 && (
+          <button type="button" className="tutorial-back" onClick={() => setStep(step - 1)}>
+            Back
+          </button>
+        )}
+        <button
+          type="button"
+          className="primary-btn tutorial-next"
+          onClick={() => {
+            if (step === steps.length - 1) onClose(true);
+            else setStep(step + 1);
+          }}
+        >
+          {step === steps.length - 1 ? 'Finish guide' : 'Next'}
+        </button>
+      </div>
+    </aside>
   );
 }
 
@@ -2104,17 +2289,17 @@ function GroupCard({
       </div>
       <div className="group-meters">
         <div className="group-meter">
-          <span>Chemistry</span>
+          <span className="has-tip" data-tip="Chemistry feeds award scores, event success and release quality.">Chemistry</span>
           <div className="meter-track"><i style={{ width: `${group.chemistry}%` }} /></div>
           <strong>{group.chemistry}</strong>
         </div>
         <div className="group-meter">
-          <span>Hype</span>
+          <span className="has-tip" data-tip="Hype boosts release revenue and decays 8% every week. Promotion keeps it alive.">Hype</span>
           <div className="meter-track hype"><i style={{ width: `${Math.min(100, group.hype)}%` }} /></div>
           <strong>{formatNumber(group.hype)}</strong>
         </div>
         <div className="group-meter">
-          <span>Fandom</span>
+          <span className="has-tip" data-tip="Fandom is your long-term audience. It drives streams, brand offers and award scores.">Fandom</span>
           <div className="meter-track fandom"><i style={{ width: `${Math.min(100, group.fandom / 2)}%` }} /></div>
           <strong>{formatNumber(group.fandom)}</strong>
         </div>
@@ -2467,7 +2652,8 @@ function TrainingModal({
     <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="training-title">
         <button type="button" className="modal-close" onClick={onClose} aria-label="Close">×</button>
-        <div className="panel-kicker">TRAINING ROOM</div>
+        <SceneCanvas scene="training" compact />
+        <div className="panel-kicker" style={{ marginTop: '0.7rem' }}>TRAINING ROOM</div>
         <h2 id="training-title">Train {member.name}</h2>
         <p className="muted">One program per artist per week. Higher stats yield smaller gains.</p>
         <div className="program-list">
