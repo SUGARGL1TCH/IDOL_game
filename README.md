@@ -4,9 +4,9 @@ A browser-based entertainment-company management game. Build a label, sign talen
 train artists and — as the version roadmap unlocks — form groups, release music,
 promote, perform and win awards.
 
-**Current release: v0.3 — “Promotion Channels”**
+**Current release: v0.4 — “Schedule Manager”**
 
-## What works in v0.3
+## What works in v0.4
 
 - React + TypeScript + Vite company creation flow
   - name, emblem preset, focus, genre, archetype, difficulty
@@ -29,13 +29,21 @@ promote, perform and win awards.
   - **Performances:** club/theater/arena shows with live-skill ticket revenue, stamina cost
     and immediate fandom/hype/reputation rewards
 - Weekly hype decay (8%) so campaigns spike and then fade
-- Advance the week: releases resolve, active brand deals progress, salaries + facilities are
-  deducted, stamina/morale update, bankruptcy after two consecutive negative weeks
+- Dedicated **Schedule** tab:
+  - 8-week booking horizon with one major event + one rehearsal slot per group per week
+  - festivals, charity events, fan meetings, brand promos and rehearsals
+  - server-authoritative conflict validation: double-booking, stamina, chemistry and cash
+  - costs and rewards resolve on the weekly tick; missed events are logged
+  - rehearsal bonus applies to the same week’s major event
+  - auto-scheduler fills empty weeks with low-risk fan meetings
+- Advance the week: scheduled events and releases resolve, active brand deals progress,
+  salaries + facilities are deducted, stamina/morale update, bankruptcy after two consecutive
+  negative weeks
 - Event Log showing the last 20 resolved events
 - All economy numbers live in `packages/game-core/src/balance.config.ts`
 - Vitest tests for game-core, Jest tests for the server
 
-## Run v0.3 locally
+## Run v0.4 locally
 
 Requirements: Node.js 20+ and npm 10+.
 
@@ -66,15 +74,15 @@ packages/game-core   Pure game formulas + balance config + Vitest tests
 packages/shared-types  Serialisable client/server contracts
 ```
 
-## Playtest checklist (v0.3)
+## Playtest checklist (v0.4)
 
 1. Create a Normal company, hire at least 4 artists and form a group.
-2. Open the **Promotion** tab.
-3. Run a social campaign and watch hype/fandom rise (or a scandal hit).
-4. Accept a brand deal with sufficient image fit and confirm upfront cash.
-5. Book a performance and inspect the stamina drop and ticket revenue.
-6. Advance a week and confirm hype decays, while the brand deal remains active.
-7. Compose and release a single, then promote it to see the full push-and-decay cycle.
+2. Open the **Schedule** tab.
+3. Book a festival and a rehearsal in the same future week.
+4. Try to book a second major event in that week and confirm the server rejects it.
+5. Use the auto-scheduler to fill a few empty weeks with fan meetings.
+6. Advance one or more weeks and confirm costs, rewards, stamina and the Event Log update.
+7. Inspect Recent schedule results for completed/missed statuses.
 
 ## Roadmap
 

@@ -8,6 +8,7 @@ import {
   GENRE_LABELS,
   PRODUCER_TIERS,
   RELEASE_TYPE_LABELS,
+  SCHEDULE_TYPE_LABELS,
   TRAINING_LABELS,
   VENUE_LABELS,
   getProducerTier,
@@ -17,6 +18,7 @@ import {
   productionCost,
   projectPerformance,
   projectedReleaseWeek,
+  quoteScheduleEvent,
   traitLabel,
 } from '@label/game-core';
 import {
@@ -28,6 +30,7 @@ import {
   PERFORMANCE_VENUES,
   PROGRAMS,
   RELEASE_TYPES,
+  SCHEDULE_EVENT_TYPES,
   type Archetype,
   type BrandOfferView,
   type CompanyCreateInput,
@@ -42,6 +45,8 @@ import {
   type CompanyView,
   type ReleaseInput,
   type ReleaseType,
+  type ScheduleEventType,
+  type ScheduleEventView,
   type Stats,
 } from '@label/shared-types';
 import { useGameStore } from './store';
@@ -133,7 +138,7 @@ function CompanyCreation() {
           ))}
         </ol>
         <div className="version-stamp">
-          <span className="live-dot" /> v0.3 · Promotion Channels
+          <span className="live-dot" /> v0.4 · Schedule Manager
         </div>
       </section>
 
@@ -252,7 +257,7 @@ function Dashboard({ company }: { company: CompanyView }) {
   const [trainingMember, setTrainingMember] = useState<MemberView | null>(null);
   const [showGroupForm, setShowGroupForm] = useState(false);
   const [studioGroup, setStudioGroup] = useState<GroupView | null>(null);
-  const [view, setView] = useState<'overview' | 'promotion'>('overview');
+  const [view, setView] = useState<'overview' | 'promotion' | 'schedule'>('overview');
   const gameOver = state?.gameOver ?? false;
   const rosterFull = company.members.length >= BALANCE.company.rosterCap;
   const ungroupedCount = company.members.filter((member) => member.groupId === null).length;
@@ -312,7 +317,14 @@ function Dashboard({ company }: { company: CompanyView }) {
           >
             Promotion
           </button>
-          <span className="view-tabs-note">v0.3 · Promotion Channels</span>
+          <button
+            type="button"
+            className={view === 'schedule' ? 'active' : ''}
+            onClick={() => setView('schedule')}
+          >
+            Schedule
+          </button>
+          <span className="view-tabs-note">v0.4 · Schedule Manager</span>
         </nav>
 
         {view === 'overview' && (
@@ -420,13 +432,12 @@ function Dashboard({ company }: { company: CompanyView }) {
 
             <section className="panel tip-panel">
               <div className="panel-kicker">NEXT UP</div>
-              <h3>Schedule manager</h3>
-              <p>v0.4 turns the calendar into a planning game: book festivals, fan meetings and rehearsals.</p>
+              <h3>Awards season</h3>
+              <p>v0.5 introduces shared award shows, nominee announcements and prestige rewards.</p>
               <div className="roadmap-line">
-                <span className="done">Groups</span>
                 <span className="done">Release</span>
                 <span className="done">Promotion</span>
-                <span>Schedule</span>
+                <span className="done">Schedule</span>
                 <span>Awards</span>
               </div>
             </section>
@@ -508,6 +519,7 @@ function Dashboard({ company }: { company: CompanyView }) {
         )}
 
         {view === 'promotion' && <PromotionView company={company} />}
+        {view === 'schedule' && <ScheduleView company={company} />}
       </main>
 
       {trainingMember && (
@@ -634,6 +646,332 @@ function MemberCard({
         </button>
       </div>
     </article>
+  );
+}
+
+function ScheduleView({ company }: { company: CompanyView }) {
+  const {
+    busy,
+    bookScheduleEvent,
+    cancelScheduleEvent,
+    autoSchedule,
+    advance,
+  } = useGameStore();
+  const [groupId, setGroupId] = useState(company.groups[0]?.id ?? '');
+  const [booking, setBooking] = useState<{ week: number; type?: ScheduleEventType } | null>(null);
+  const group = company.groups.find((item) => item.id === groupId) ?? company.groups[0];
+
+  if (!group) {
+    return (
+      <section className="panel empty-promotion">
+        <div className="empty-icon">▦</div>
+        <h2>No lineup to schedule</h2>
+        <p>Form a group from the Overview tab to start booking the calendar.</p>
+      </section>
+    );
+  }
+
+  const booked = company.scheduleEvents.filter(
+    (event) => event.groupId === group.id && event.status === 'BOOKED',
+  );
+  const resolved = company.scheduleEvents
+    .filter((event) => event.groupId === group.id && event.status !== 'BOOKED')
+    .sort((a, b) => b.startWeek - a.startWeek)
+    .slice(0, 6);
+  const weeks = Array.from(
+    { length: BALANCE.schedule.horizonWeeks },
+    (_, index) => company.week + 1 + index,
+  );
+  const totalCost = booked.reduce((total, event) => total + event.cost, 0);
+  const totalReward = booked.reduce((total, event) => total + event.expectedReward, 0);
+
+  const majorIn = (week: number) =>
+    booked.find((event) => event.startWeek === week && event.type !== 'REHEARSAL');
+  const rehearsalIn = (week: number) =>
+    booked.find((event) => event.startWeek === week && event.type === 'REHEARSAL');
+
+  return (
+    <div className="schedule-view">
+      <section className="schedule-hero">
+        <div>
+          <div className="panel-kicker">SCHEDULE OFFICE</div>
+          <h2>Plan the calendar. Protect the stamina.</h2>
+          <p>
+            One major event and one rehearsal per group per week. Costs are deducted and rewards
+            land when the week is closed.
+          </p>
+          <div className="promo-group-picker">
+            <label>
+              <span>Active group</span>
+              <select value={group.id} onChange={(event) => setGroupId(event.target.value)}>
+                {company.groups.map((item) => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
+                ))}
+              </select>
+            </label>
+            <div className="promo-group-stats">
+              <span>Chemistry <strong>{group.chemistry}</strong></span>
+              <span>Hype <strong>{formatNumber(group.hype)}</strong></span>
+              <span>Fandom <strong>{formatNumber(group.fandom)}</strong></span>
+              <span>Booked <strong>{booked.length}</strong></span>
+            </div>
+          </div>
+        </div>
+        <div className="promo-hero-actions">
+          <button
+            type="button"
+            className="ghost-btn schedule-auto"
+            disabled={busy !== null}
+            onClick={() => void autoSchedule(group.id, BALANCE.schedule.autoScheduleDefaultWeeks)}
+          >
+            {busy === 'autoSchedule' ? 'Filling fan meetings…' : 'Auto-schedule fan meetings'}
+          </button>
+          <button
+            type="button"
+            className="secondary-btn"
+            disabled={busy !== null}
+            onClick={() => void advance()}
+          >
+            {busy === 'advance' ? 'Closing the week…' : 'Advance week →'}
+          </button>
+        </div>
+      </section>
+
+      <section className="schedule-summary">
+        <div>
+          <span>Booked events</span>
+          <strong>{booked.length}</strong>
+        </div>
+        <div>
+          <span>Committed costs</span>
+          <strong>{formatCr(totalCost)}</strong>
+        </div>
+        <div>
+          <span>Expected rewards</span>
+          <strong>{formatCr(totalReward)}</strong>
+        </div>
+        <div>
+          <span>Projected balance</span>
+          <strong className={totalReward - totalCost < 0 ? 'text-danger' : ''}>
+            {totalReward - totalCost >= 0 ? '+' : ''}{formatCr(totalReward - totalCost)}
+          </strong>
+        </div>
+      </section>
+
+      <section className="panel calendar-panel">
+        <div className="panel-heading">
+          <div>
+            <div className="panel-kicker">NEXT {BALANCE.schedule.horizonWeeks} WEEKS</div>
+            <h2>The calendar</h2>
+          </div>
+          <span className="count-pill">Current week {company.week}</span>
+        </div>
+        <div className="calendar-strip">
+          {weeks.map((week) => {
+            const major = majorIn(week);
+            const rehearsal = rehearsalIn(week);
+            return (
+              <article className="week-column" key={week}>
+                <header>
+                  <span>WEEK</span>
+                  <strong>{String(week).padStart(2, '0')}</strong>
+                </header>
+                <div className="week-slot major-slot">
+                  <span className="slot-label">MAJOR</span>
+                  {major ? (
+                    <ScheduledEventCard
+                      event={major}
+                      busy={busy !== null}
+                      onCancel={() => void cancelScheduleEvent(major.id)}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      className="empty-slot"
+                      onClick={() => setBooking({ week })}
+                      disabled={busy !== null}
+                    >
+                      + Book major
+                    </button>
+                  )}
+                </div>
+                <div className="week-slot rehearsal-slot">
+                  <span className="slot-label">REHEARSAL</span>
+                  {rehearsal ? (
+                    <ScheduledEventCard
+                      event={rehearsal}
+                      busy={busy !== null}
+                      onCancel={() => void cancelScheduleEvent(rehearsal.id)}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      className="empty-slot rehearsal"
+                      onClick={() => setBooking({ week, type: 'REHEARSAL' })}
+                      disabled={busy !== null}
+                    >
+                      + Rehearsal
+                    </button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="panel schedule-history-panel">
+        <div className="panel-heading">
+          <div>
+            <div className="panel-kicker">RESOLUTIONS</div>
+            <h2>Recent schedule results</h2>
+          </div>
+          <span className="count-pill">{resolved.length} shown</span>
+        </div>
+        {resolved.length ? (
+          <div className="schedule-history-grid">
+            {resolved.map((event) => (
+              <div className={`history-card ${event.status.toLowerCase()}`} key={event.id}>
+                <div>
+                  <strong>{SCHEDULE_TYPE_LABELS[event.type]}</strong>
+                  <span>Week {event.startWeek} · {event.title.split(' — ')[1] ?? group.name}</span>
+                </div>
+                <em>{event.status === 'COMPLETED' ? 'Completed' : 'Missed'}</em>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="muted">No resolved events for this group yet.</p>
+        )}
+      </section>
+
+      {booking && (
+        <ScheduleBookingModal
+          company={company}
+          group={group}
+          initialWeek={booking.week}
+          initialType={booking.type}
+          onClose={() => setBooking(null)}
+          onBook={async (input) => {
+            await bookScheduleEvent(input);
+            setBooking(null);
+          }}
+          busy={busy === 'schedule'}
+        />
+      )}
+    </div>
+  );
+}
+
+function ScheduledEventCard({
+  event,
+  busy,
+  onCancel,
+}: {
+  event: ScheduleEventView;
+  busy: boolean;
+  onCancel: () => void;
+}) {
+  return (
+    <div className={`scheduled-event type-${event.type.toLowerCase()}`}>
+      <div>
+        <strong>{SCHEDULE_TYPE_LABELS[event.type]}</strong>
+        <span>⚡ {event.staminaCost} · {formatCr(event.cost)}</span>
+        {event.expectedReward > 0 && <span>≈ {formatCr(event.expectedReward)}</span>}
+      </div>
+      <button type="button" aria-label="Cancel event" onClick={onCancel} disabled={busy}>×</button>
+    </div>
+  );
+}
+
+function ScheduleBookingModal({
+  company,
+  group,
+  initialWeek,
+  initialType,
+  onClose,
+  onBook,
+  busy,
+}: {
+  company: CompanyView;
+  group: GroupView;
+  initialWeek: number;
+  initialType?: ScheduleEventType;
+  onClose: () => void;
+  onBook: (input: { groupId: string; type: ScheduleEventType; startWeek: number }) => Promise<void>;
+  busy: boolean;
+}) {
+  const bookableTypes = SCHEDULE_EVENT_TYPES.filter((type) => type !== 'AWARDS');
+  const [type, setType] = useState<ScheduleEventType>(initialType ?? 'FANMEETING');
+  const [startWeek, setStartWeek] = useState(initialWeek);
+  const quote = quoteScheduleEvent(type, group);
+  const members = company.members.filter((member) => member.groupId === group.id);
+  const minStamina = members.length ? Math.min(...members.map((member) => member.stamina)) : 0;
+  const canBook = company.cash >= quote.cost && minStamina >= quote.staminaCost && group.chemistry >= quote.chemistryMin;
+
+  return (
+    <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <div className="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="booking-title">
+        <button type="button" className="modal-close" onClick={onClose} aria-label="Close">×</button>
+        <div className="panel-kicker">BOOKING DESK</div>
+        <h2 id="booking-title">Book an event</h2>
+        <p className="muted">
+          {group.name} · chemistry {group.chemistry} · every member needs stamina for the booking.
+        </p>
+        <div className="booking-form">
+          <div className="two-col">
+            <label className="field">
+              <span>Week</span>
+              <select value={startWeek} onChange={(event) => setStartWeek(Number(event.target.value))}>
+                {Array.from({ length: BALANCE.schedule.horizonWeeks }, (_, index) => company.week + 1 + index).map((week) => (
+                  <option key={week} value={week}>Week {week}</option>
+                ))}
+              </select>
+            </label>
+            <div className="booking-quote">
+              <span>Cost</span>
+              <strong>{formatCr(quote.cost)}</strong>
+              <span>Expected</span>
+              <strong>{formatCr(quote.expectedReward)}</strong>
+            </div>
+          </div>
+          <div className="event-type-grid">
+            {bookableTypes.map((item) => {
+              const itemQuote = quoteScheduleEvent(item, group);
+              const locked =
+                group.chemistry < itemQuote.chemistryMin || minStamina < itemQuote.staminaCost || company.cash < itemQuote.cost;
+              return (
+                <button
+                  type="button"
+                  key={item}
+                  className={`event-type-choice ${type === item ? 'selected' : ''} ${locked ? 'locked' : ''}`}
+                  onClick={() => setType(item)}
+                >
+                  <strong>{SCHEDULE_TYPE_LABELS[item]}</strong>
+                  <span>{formatCr(itemQuote.cost)} · ⚡ {itemQuote.staminaCost}</span>
+                  {itemQuote.chemistryMin > 0 && <small>Chem ≥ {itemQuote.chemistryMin}</small>}
+                  {itemQuote.expectedReward > 0 && <small>≈ {formatCr(itemQuote.expectedReward)} back</small>}
+                </button>
+              );
+            })}
+          </div>
+          {!canBook && (
+            <p className="warning-note">
+              This booking is currently blocked by cash, stamina or chemistry. The server will
+              reject it until the requirement is met.
+            </p>
+          )}
+          <button
+            type="submit"
+            className="primary-btn big"
+            disabled={busy || !canBook}
+            onClick={() => void onBook({ groupId: group.id, type, startWeek })}
+          >
+            {busy ? 'Reserving…' : `Book ${SCHEDULE_TYPE_LABELS[type]} for week ${startWeek}`}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

@@ -2,6 +2,30 @@
 
 All notable changes to Label Tycoon are documented here. Each playable release is tagged.
 
+## [v0.4] — 2026-12-08 — “Schedule Manager”
+
+### Added
+- Schedule tab with an 8-week calendar grid showing major-event and rehearsal slots.
+- Booking APIs:
+  - `POST /api/schedule` for festivals, charity events, fan meetings, brand promos,
+    rehearsals and (reserved for v0.5) award attendance
+  - `DELETE /api/schedule/:id` to cancel booked events
+  - `POST /api/schedule/auto` for low-risk fan-meeting auto-scheduling
+- Pure schedule formulas:
+  - booking validation for future-week limits, cash, chemistry, stamina and conflicts
+  - one major + one rehearsal per group per week
+  - reward quotes scaled by group chemistry/hype/fandom
+  - event resolution with RNG rewards, audience/prestige gains, missed-event penalties
+  - same-week rehearsal bonus for the major event
+- Weekly tick now resolves schedule events before releases and brand deals.
+- Scheduled events, statuses and costs are part of `CompanyView`.
+- Schedule resolution history panel and expanded Event Log categories.
+- Vitest schedule suite and Jest booking/auto-schedule/resolution tests.
+
+### Changed
+- Version stamps move to v0.4; navigation now has Overview, Promotion and Schedule.
+- Award attendance is available to the backend but hidden from the booking UI until v0.5.
+
 ## [v0.3] — 2026-12-08 — “Promotion Channels”
 
 ### Added

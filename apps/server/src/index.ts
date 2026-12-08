@@ -10,6 +10,7 @@ import {
   PERFORMANCE_VENUES,
   PROGRAMS,
   RELEASE_TYPES,
+  SCHEDULE_EVENT_TYPES,
 } from '@label/shared-types';
 import { config, SERVER_VERSION } from './config';
 import { GameError } from './errors';
@@ -57,6 +58,17 @@ const brandDealInput = z.object({
 const performanceInput = z.object({
   groupId: z.string().min(1),
   venue: z.enum(PERFORMANCE_VENUES),
+});
+
+const scheduleInput = z.object({
+  groupId: z.string().min(1),
+  type: z.enum(SCHEDULE_EVENT_TYPES),
+  startWeek: z.number().int().positive(),
+});
+
+const autoScheduleInput = z.object({
+  groupId: z.string().min(1),
+  weeks: z.number().int().min(1).max(8),
 });
 
 export function buildServer() {
@@ -124,6 +136,24 @@ export function buildServer() {
   app.post('/api/performances', async (request) => {
     const input = performanceInput.parse(request.body);
     gameStore.bookPerformance(input.groupId, input.venue);
+    return gameStore.getState();
+  });
+
+  app.post('/api/schedule', async (request) => {
+    const input = scheduleInput.parse(request.body);
+    gameStore.bookScheduleEvent(input);
+    return gameStore.getState();
+  });
+
+  app.delete('/api/schedule/:id', async (request) => {
+    const params = z.object({ id: z.string().min(1) }).parse(request.params);
+    gameStore.cancelScheduleEvent(params.id);
+    return gameStore.getState();
+  });
+
+  app.post('/api/schedule/auto', async (request) => {
+    const input = autoScheduleInput.parse(request.body);
+    gameStore.autoSchedule(input.groupId, input.weeks);
     return gameStore.getState();
   });
 

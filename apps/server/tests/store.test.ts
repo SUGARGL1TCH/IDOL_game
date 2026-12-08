@@ -111,4 +111,42 @@ describe('in-memory game store', () => {
     expect(performed.groups[0]!.fandom).toBeGreaterThan(promoted.groups[0]!.fandom);
     expect(() => store.bookPerformance(group.id, 'INTIMATE')).toThrow();
   });
+
+  it('books, validates and resolves schedule events', () => {
+    const store = new GameStore();
+    store.createCompany(companyInput);
+    store.hireRandomMember();
+    store.hireRandomMember();
+    store.hireRandomMember();
+    const memberIds = store.getState().company!.members.map((member) => member.id);
+    const group = store.createGroup('Nova', memberIds).groups[0]!;
+
+    const booked = store.bookScheduleEvent({ groupId: group.id, type: 'FESTIVAL', startWeek: 2 });
+    expect(booked.event.status).toBe('BOOKED');
+    expect(booked.company.scheduleEvents).toHaveLength(1);
+
+    expect(() =>
+      store.bookScheduleEvent({ groupId: group.id, type: 'BRAND_PROMO', startWeek: 2 }),
+    ).toThrow('major event');
+    expect(() =>
+      store.bookScheduleEvent({ groupId: group.id, type: 'REHEARSAL', startWeek: 2 }),
+    ).not.toThrow();
+
+    const advanced = store.advanceWeek();
+    const completed = advanced.company.scheduleEvents.filter((event) => event.startWeek === 2);
+    expect(completed.every((event) => event.status === 'COMPLETED')).toBe(true);
+    expect(advanced.company.cash).not.toBe(booked.company.cash);
+  });
+
+  it('auto-schedules fan meetings into free weeks', () => {
+    const store = new GameStore();
+    store.createCompany(companyInput);
+    store.hireRandomMember();
+    store.hireRandomMember();
+    const memberIds = store.getState().company!.members.map((member) => member.id);
+    const group = store.createGroup('Nova', memberIds).groups[0]!;
+    const result = store.autoSchedule(group.id, 4);
+    expect(result.created).toBeGreaterThan(0);
+    expect(result.company.scheduleEvents.every((event) => event.type === 'FANMEETING')).toBe(true);
+  });
 });

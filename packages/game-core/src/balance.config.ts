@@ -5,7 +5,7 @@
  */
 
 export const BALANCE = {
-  version: '0.3.0',
+  version: '0.4.0',
   currency: 'Cr',
 
   company: {
@@ -287,6 +287,102 @@ export const BALANCE = {
     weeklyHypeDecay: 0.08,
   },
 
+  schedule: {
+    horizonWeeks: 8,
+    autoScheduleDefaultWeeks: 4,
+    majorPerWeek: 1,
+    rehearsalPerWeek: 1,
+    types: {
+      FESTIVAL: {
+        label: 'Festival',
+        cost: 5_000,
+        baseReward: 12_000,
+        staminaCost: 18,
+        chemistryMin: 35,
+        fandom: 8,
+        hype: 5,
+        reputation: 2,
+        morale: 1,
+        chemistryDelta: 0,
+        major: true,
+      },
+      CHARITY: {
+        label: 'Charity event',
+        cost: 2_000,
+        baseReward: 0,
+        staminaCost: 10,
+        chemistryMin: 0,
+        fandom: 1,
+        hype: 1,
+        reputation: 4,
+        morale: 3,
+        chemistryDelta: 0,
+        major: true,
+      },
+      FANMEETING: {
+        label: 'Fan meeting',
+        cost: 800,
+        baseReward: 2_500,
+        staminaCost: 8,
+        chemistryMin: 0,
+        fandom: 3,
+        hype: 1,
+        reputation: 0.5,
+        morale: 2,
+        chemistryDelta: 0,
+        major: true,
+      },
+      BRAND_PROMO: {
+        label: 'Brand promo',
+        cost: 3_000,
+        baseReward: 10_000,
+        staminaCost: 12,
+        chemistryMin: 30,
+        fandom: 4,
+        hype: 4,
+        reputation: 1,
+        morale: 1,
+        chemistryDelta: 0,
+        major: true,
+      },
+      REHEARSAL: {
+        label: 'Rehearsal',
+        cost: 1_000,
+        baseReward: 0,
+        staminaCost: 6,
+        chemistryMin: 0,
+        fandom: 0,
+        hype: 1,
+        reputation: 0,
+        morale: 1,
+        chemistryDelta: 2,
+        major: false,
+      },
+      AWARDS: {
+        label: 'Award attendance',
+        cost: 2_000,
+        baseReward: 0,
+        staminaCost: 10,
+        chemistryMin: 40,
+        fandom: 0,
+        hype: 5,
+        reputation: 2,
+        morale: 1,
+        chemistryDelta: 0,
+        major: true,
+      },
+    },
+    rewardFactor: {
+      hypeDivisor: 200,
+      fandomDivisor: 300,
+      chemistryDivisor: 400,
+      rehearsalBonus: 0.1,
+      rngSwing: 0.12,
+      rewardRngSwing: 0.15,
+      missedMoralePenalty: 5,
+    },
+  },
+
   week: {
     moraleRecovery: 1,
     moralePenaltyWhenBroke: -4,
@@ -333,3 +429,7 @@ export const PRODUCER_TIERS = BALANCE.production.producerTiers;
 export const VENUE_LABELS = Object.fromEntries(
   Object.entries(BALANCE.promotion.performance.venues).map(([key, value]) => [key, value.label]),
 ) as Record<keyof typeof BALANCE.promotion.performance.venues, string>;
+
+export const SCHEDULE_TYPE_LABELS = Object.fromEntries(
+  Object.entries(BALANCE.schedule.types).map(([key, value]) => [key, value.label]),
+) as Record<keyof typeof BALANCE.schedule.types, string>;

@@ -33,6 +33,19 @@ export type BrandDealStatus = (typeof BRAND_DEAL_STATUSES)[number];
 export const PERFORMANCE_VENUES = ['INTIMATE', 'THEATER', 'ARENA'] as const;
 export type PerformanceVenue = (typeof PERFORMANCE_VENUES)[number];
 
+export const SCHEDULE_EVENT_TYPES = [
+  'FESTIVAL',
+  'CHARITY',
+  'FANMEETING',
+  'BRAND_PROMO',
+  'REHEARSAL',
+  'AWARDS',
+] as const;
+export type ScheduleEventType = (typeof SCHEDULE_EVENT_TYPES)[number];
+
+export const SCHEDULE_EVENT_STATUSES = ['BOOKED', 'COMPLETED', 'MISSED'] as const;
+export type ScheduleEventStatus = (typeof SCHEDULE_EVENT_STATUSES)[number];
+
 export type StatKey = 'vocal' | 'dance' | 'rap' | 'visual' | 'charisma';
 
 export interface Stats {
@@ -110,6 +123,20 @@ export interface BrandOfferView {
   imageFit: number;
 }
 
+export interface ScheduleEventView {
+  id: string;
+  companyId: string;
+  groupId: string;
+  type: ScheduleEventType;
+  title: string;
+  startWeek: number;
+  durationWeeks: number;
+  cost: number;
+  expectedReward: number;
+  status: ScheduleEventStatus;
+  staminaCost: number;
+}
+
 export interface CompanyView {
   id: string;
   name: string;
@@ -126,6 +153,7 @@ export interface CompanyView {
   members: MemberView[];
   releases: ReleaseView[];
   brandDeals: BrandDealView[];
+  scheduleEvents: ScheduleEventView[];
 }
 
 export interface GroupCreateInput {
@@ -156,6 +184,17 @@ export interface BrandDealInput {
 export interface PerformanceInput {
   groupId: string;
   venue: PerformanceVenue;
+}
+
+export interface ScheduleBookingInput {
+  groupId: string;
+  type: ScheduleEventType;
+  startWeek: number;
+}
+
+export interface AutoScheduleInput {
+  groupId: string;
+  weeks: number;
 }
 
 export interface EventLogEntry {

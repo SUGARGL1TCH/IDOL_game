@@ -7,6 +7,7 @@ import type {
   PerformanceVenue,
   Program,
   ReleaseInput,
+  ScheduleBookingInput,
 } from '@label/shared-types';
 import { apiRequest, ApiError } from './api';
 
@@ -25,6 +26,9 @@ interface GameStore {
   fetchBrandOffers: (groupId: string) => Promise<BrandOfferView[]>;
   acceptBrandDeal: (groupId: string, offerId: string) => Promise<void>;
   bookPerformance: (groupId: string, venue: PerformanceVenue) => Promise<void>;
+  bookScheduleEvent: (input: ScheduleBookingInput) => Promise<void>;
+  cancelScheduleEvent: (eventId: string) => Promise<void>;
+  autoSchedule: (groupId: string, weeks: number) => Promise<void>;
   advance: () => Promise<void>;
   reset: () => Promise<void>;
   clearError: () => void;
@@ -147,6 +151,35 @@ export const useGameStore = create<GameStore>((set) => ({
           body: JSON.stringify({ groupId, venue }),
         }),
       'performance',
+    ),
+  bookScheduleEvent: (input) =>
+    run(
+      set,
+      () =>
+        apiRequest<GameStateView>('/api/schedule', {
+          method: 'POST',
+          body: JSON.stringify(input),
+        }),
+      'schedule',
+    ),
+  cancelScheduleEvent: (eventId) =>
+    run(
+      set,
+      () =>
+        apiRequest<GameStateView>(`/api/schedule/${encodeURIComponent(eventId)}`, {
+          method: 'DELETE',
+        }),
+      'cancelEvent',
+    ),
+  autoSchedule: (groupId, weeks) =>
+    run(
+      set,
+      () =>
+        apiRequest<GameStateView>('/api/schedule/auto', {
+          method: 'POST',
+          body: JSON.stringify({ groupId, weeks }),
+        }),
+      'autoSchedule',
     ),
   advance: () => run(set, () => apiRequest<GameStateView>('/api/advance', { method: 'POST' }), 'advance'),
   reset: () => run(set, () => apiRequest<GameStateView>('/api/reset', { method: 'POST' }), 'reset'),

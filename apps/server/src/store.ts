@@ -11,6 +11,9 @@ import type {
   Program,
   ReleaseInput,
   ReleaseView,
+  ScheduleBookingInput,
+  ScheduleEventType,
+  ScheduleEventView,
   Stats,
   TalentCandidate,
 } from '@label/shared-types';
@@ -27,11 +30,14 @@ import {
   getProducerTier,
   getTrainingQuote,
   groupImage,
+  planAutoFanMeetings,
   productionCost,
   projectPerformance,
   projectedReleaseWeek,
+  quoteScheduleEvent,
   resolvePerformance,
   resolveReleaseOutcome,
+  resolveScheduledEvent,
   rollReleaseQuality,
   socialPromotionOutcome,
   tickCompanyWeek,
@@ -39,15 +45,17 @@ import {
   validateGroupFormation,
   validateReleaseBudget,
   validateReleaseTitle,
+  validateScheduleBooking,
 } from '@label/game-core';
 import { GameError } from './errors';
 import { SERVER_VERSION } from './config';
 
-interface StoredCompany extends Omit<CompanyView, 'members' | 'groups' | 'releases' | 'brandDeals'> {
+interface StoredCompany extends Omit<CompanyView, 'members' | 'groups' | 'releases' | 'brandDeals' | 'scheduleEvents'> {
   members: MemberView[];
   groups: GroupView[];
   releases: ReleaseView[];
   brandDeals: BrandDealView[];
+  scheduleEvents: ScheduleEventView[];
 }
 
 interface StoreState {
@@ -102,6 +110,7 @@ export class GameStore {
       groups: [],
       releases: [],
       brandDeals: [],
+      scheduleEvents: [],
     };
     this.state.company = company;
     this.addLog('company', `Founded ${company.name} with ${company.cash.toLocaleString()} Cr.`, now);
@@ -434,11 +443,110 @@ export class GameStore {
     return this.toCompanyView(company);
   }
 
+  bookScheduleEvent(input: ScheduleBookingInput): { company: CompanyView; event: ScheduleEventView } {
+    const company = this.requireCompany();
+    this.assertPlayable();
+    const group = company.groups.find((item) => item.id === input.groupId);
+    if (!group) throw new GameError('GROUP_NOT_FOUND', 'Group not found.');
+    const members = company.members.filter((member) => member.groupId === group.id);
+    const existing = company.scheduleEvents.filter(
+      (event) => event.groupId === group.id && event.status === 'BOOKED',
+    );
+    const validation = validateScheduleBooking({
+      type: input.type,
+      startWeek: input.startWeek,
+      currentWeek: company.week,
+      group,
+      memberStamina: members.map((member) => member.stamina),
+      cash: company.cash,
+      existingEvents: existing,
+    });
+    if (!validation.ok) {
+      throw new GameError('SCHEDULE_CONFLICT', validation.error ?? 'This booking conflicts with the schedule.');
+    }
+    const quote = quoteScheduleEvent(input.type, group);
+    const event: ScheduleEventView = {
+      id: randomUUID(),
+      companyId: company.id,
+      groupId: group.id,
+      type: input.type,
+      title: `${quote.label} — ${group.name}`,
+      startWeek: input.startWeek,
+      durationWeeks: 1,
+      cost: quote.cost,
+      expectedReward: quote.expectedReward,
+      status: 'BOOKED',
+      staminaCost: quote.staminaCost,
+    };
+    company.scheduleEvents.push(event);
+    this.addLog(
+      'booking',
+      `${group.name} booked ${quote.label.toLowerCase()} for week ${input.startWeek} (cost ${quote.cost.toLocaleString()} Cr, expected ${quote.expectedReward.toLocaleString()} Cr).`,
+    );
+    return { company: this.toCompanyView(company), event };
+  }
+
+  cancelScheduleEvent(eventId: string): CompanyView {
+    const company = this.requireCompany();
+    this.assertPlayable();
+    const event = company.scheduleEvents.find((item) => item.id === eventId);
+    if (!event) throw new GameError('EVENT_NOT_FOUND', 'Scheduled event not found.');
+    if (event.status !== 'BOOKED') {
+      throw new GameError('EVENT_NOT_CANCELLABLE', 'Only booked events can be cancelled.');
+    }
+    company.scheduleEvents = company.scheduleEvents.filter((item) => item.id !== eventId);
+    this.addLog('booking', `Cancelled ${event.title} for week ${event.startWeek}.`);
+    return this.toCompanyView(company);
+  }
+
+  autoSchedule(groupId: string, weeks: number): { company: CompanyView; created: number } {
+    const company = this.requireCompany();
+    this.assertPlayable();
+    const group = company.groups.find((item) => item.id === groupId);
+    if (!group) throw new GameError('GROUP_NOT_FOUND', 'Group not found.');
+    const members = company.members.filter((member) => member.groupId === group.id);
+    const existing = company.scheduleEvents.filter(
+      (event) => event.groupId === group.id && event.status === 'BOOKED',
+    );
+    const plannedWeeks = planAutoFanMeetings({
+      currentWeek: company.week,
+      weeks,
+      group,
+      memberStamina: members.map((member) => member.stamina),
+      cash: company.cash,
+      existingEvents: existing,
+    });
+    let created = 0;
+    for (const startWeek of plannedWeeks) {
+      const quote = quoteScheduleEvent('FANMEETING', group);
+      company.scheduleEvents.push({
+        id: randomUUID(),
+        companyId: company.id,
+        groupId: group.id,
+        type: 'FANMEETING',
+        title: `Fan meeting — ${group.name}`,
+        startWeek,
+        durationWeeks: 1,
+        cost: quote.cost,
+        expectedReward: quote.expectedReward,
+        status: 'BOOKED',
+        staminaCost: quote.staminaCost,
+      });
+      created += 1;
+    }
+    if (created === 0) {
+      throw new GameError('NOTHING_TO_SCHEDULE', 'No free weeks or not enough cash for automatic fan meetings.');
+    }
+    this.addLog('booking', `Auto-scheduler added ${created} fan meeting${created === 1 ? '' : 's'} for ${group.name}.`);
+    return { company: this.toCompanyView(company), created };
+  }
+
   advanceWeek(): { company: CompanyView; message: string; gameOver: boolean } {
     const company = this.requireCompany();
     if (this.state.gameOver) throw new GameError('GAME_OVER', 'The label is bankrupt. Reset to play again.');
 
     const currentWeek = company.week;
+    this.resolveDueScheduleEvents(company, currentWeek);
     this.resolveDueReleases(company, currentWeek);
     this.progressBrandDeals(company, currentWeek);
     for (const group of company.groups) {
@@ -493,6 +601,54 @@ export class GameStore {
           `${deal.brandName} campaign with ${group?.name ?? 'the group'} completed after ${deal.durationWeeks} weeks.`,
         );
       }
+    }
+  }
+
+  private resolveDueScheduleEvents(company: StoredCompany, currentWeek: number): void {
+    const due = company.scheduleEvents
+      .filter((event) => event.status === 'BOOKED' && event.startWeek <= currentWeek + 1)
+      .sort((a, b) => {
+        if (a.startWeek !== b.startWeek) return a.startWeek - b.startWeek;
+        if (a.type === 'REHEARSAL' && b.type !== 'REHEARSAL') return -1;
+        if (b.type === 'REHEARSAL' && a.type !== 'REHEARSAL') return 1;
+        return a.id.localeCompare(b.id);
+      });
+    const rehearsed = new Set<string>();
+
+    for (const event of due) {
+      const group = company.groups.find((item) => item.id === event.groupId);
+      if (!group) {
+        event.status = 'MISSED';
+        continue;
+      }
+      const members = company.members.filter((member) => member.groupId === group.id);
+      const bonus = event.type !== 'REHEARSAL' && rehearsed.has(group.id) ? 0.1 : 0;
+      const outcome = resolveScheduledEvent(
+        {
+          type: event.type,
+          startWeek: event.startWeek,
+          group,
+          memberStamina: members.map((member) => member.stamina),
+          rehearsalBonus: bonus,
+        },
+        createRng(`${company.id}:schedule:${event.id}`),
+      );
+
+      event.status = outcome.status;
+      company.cash = company.cash - outcome.cost + outcome.reward;
+      company.reputation = Math.max(0, company.reputation + outcome.reputationGain);
+      group.fandom = Math.max(0, group.fandom + outcome.fandomGain);
+      group.hype = Math.min(BALANCE.promotion.social.hypeCap, group.hype + outcome.hypeGain);
+      group.chemistry = Math.max(0, Math.min(100, group.chemistry + outcome.chemistryDelta));
+      for (const member of members) {
+        member.stamina = Math.max(0, member.stamina - outcome.staminaCost);
+        member.morale = Math.max(0, Math.min(100, member.morale + outcome.moraleDelta));
+      }
+      if (event.type === 'REHEARSAL' && outcome.status === 'COMPLETED') rehearsed.add(group.id);
+      this.addLog(
+        outcome.status === 'MISSED' ? 'missed' : 'schedule',
+        `${outcome.message} (${outcome.cost.toLocaleString()} Cr cost${outcome.reward ? `, ${outcome.reward.toLocaleString()} Cr earned` : ''}).`,
+      );
     }
   }
 
@@ -585,6 +741,7 @@ export class GameStore {
       groups: company.groups.map((group) => ({ ...group, memberIds: [...group.memberIds], subUnits: [...group.subUnits] })),
       releases: company.releases.map((release) => ({ ...release })),
       brandDeals: company.brandDeals.map((deal) => ({ ...deal })),
+      scheduleEvents: company.scheduleEvents.map((event) => ({ ...event })),
     };
   }
 }
