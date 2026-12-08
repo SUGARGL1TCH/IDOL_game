@@ -5,7 +5,7 @@
  */
 
 export const BALANCE = {
-  version: '0.4.0',
+  version: '0.5.0',
   currency: 'Cr',
 
   company: {
@@ -383,6 +383,32 @@ export const BALANCE = {
     },
   },
 
+  awards: {
+    intervalWeeks: 12,
+    announceWeeksBefore: 1,
+    maxNominees: 5,
+    rngSwing: 0.1,
+    weights: {
+      quality: 0.4,
+      fandom: 0.25,
+      hype: 0.2,
+      reputation: 0.15,
+    },
+    trendBonus: 8,
+    noReleaseQuality: 30,
+    rewards: {
+      winner: { cash: 30_000, hype: 15, fandom: 12, reputation: 5, morale: 8 },
+      nominee: { cash: 5_000, hype: 3, fandom: 2, reputation: 1, morale: 2 },
+    },
+    attendanceRewardMultiplier: 1.25,
+    categories: {
+      GROUP_OF_YEAR: 'Group of the Year',
+      BEST_SINGLE: 'Best Single',
+      BEST_ALBUM: 'Best Album',
+      FAN_FAVORITE: 'Fan Favorite',
+    },
+  },
+
   week: {
     moraleRecovery: 1,
     moralePenaltyWhenBroke: -4,
@@ -433,3 +459,6 @@ export const VENUE_LABELS = Object.fromEntries(
 export const SCHEDULE_TYPE_LABELS = Object.fromEntries(
   Object.entries(BALANCE.schedule.types).map(([key, value]) => [key, value.label]),
 ) as Record<keyof typeof BALANCE.schedule.types, string>;
+
+export const AWARD_CATEGORY_LABELS = BALANCE.awards.categories;
+export const AWARD_INTERVAL_WEEKS = BALANCE.awards.intervalWeeks;

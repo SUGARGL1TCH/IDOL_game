@@ -11,9 +11,11 @@ import {
   SCHEDULE_TYPE_LABELS,
   TRAINING_LABELS,
   VENUE_LABELS,
+  awardSeasonForWeek,
   getProducerTier,
   getReleaseTypeConfig,
   getTrainingQuote,
+  nextAwardWeek,
   overallRating,
   productionCost,
   projectPerformance,
@@ -32,6 +34,8 @@ import {
   RELEASE_TYPES,
   SCHEDULE_EVENT_TYPES,
   type Archetype,
+  type AwardCategoryView,
+  type AwardShowView,
   type BrandOfferView,
   type CompanyCreateInput,
   type Concept,
@@ -138,7 +142,7 @@ function CompanyCreation() {
           ))}
         </ol>
         <div className="version-stamp">
-          <span className="live-dot" /> v0.4 · Schedule Manager
+          <span className="live-dot" /> v0.5 · Awards Season
         </div>
       </section>
 
@@ -257,7 +261,7 @@ function Dashboard({ company }: { company: CompanyView }) {
   const [trainingMember, setTrainingMember] = useState<MemberView | null>(null);
   const [showGroupForm, setShowGroupForm] = useState(false);
   const [studioGroup, setStudioGroup] = useState<GroupView | null>(null);
-  const [view, setView] = useState<'overview' | 'promotion' | 'schedule'>('overview');
+  const [view, setView] = useState<'overview' | 'promotion' | 'schedule' | 'awards'>('overview');
   const gameOver = state?.gameOver ?? false;
   const rosterFull = company.members.length >= BALANCE.company.rosterCap;
   const ungroupedCount = company.members.filter((member) => member.groupId === null).length;
@@ -324,7 +328,14 @@ function Dashboard({ company }: { company: CompanyView }) {
           >
             Schedule
           </button>
-          <span className="view-tabs-note">v0.4 · Schedule Manager</span>
+          <button
+            type="button"
+            className={view === 'awards' ? 'active' : ''}
+            onClick={() => setView('awards')}
+          >
+            Awards
+          </button>
+          <span className="view-tabs-note">v0.5 · Awards Season</span>
         </nav>
 
         {view === 'overview' && (
@@ -432,13 +443,13 @@ function Dashboard({ company }: { company: CompanyView }) {
 
             <section className="panel tip-panel">
               <div className="panel-kicker">NEXT UP</div>
-              <h3>Awards season</h3>
-              <p>v0.5 introduces shared award shows, nominee announcements and prestige rewards.</p>
+              <h3>Persistence &amp; rivals</h3>
+              <p>v0.6 adds accounts, PostgreSQL persistence and three rival AI labels.</p>
               <div className="roadmap-line">
-                <span className="done">Release</span>
                 <span className="done">Promotion</span>
                 <span className="done">Schedule</span>
-                <span>Awards</span>
+                <span className="done">Awards</span>
+                <span>Rivals</span>
               </div>
             </section>
           </aside>
@@ -520,6 +531,7 @@ function Dashboard({ company }: { company: CompanyView }) {
 
         {view === 'promotion' && <PromotionView company={company} />}
         {view === 'schedule' && <ScheduleView company={company} />}
+        {view === 'awards' && <AwardsView company={company} />}
       </main>
 
       {trainingMember && (
@@ -645,6 +657,234 @@ function MemberCard({
           {alreadyTrained ? 'Trained this week' : busy ? 'Training…' : 'Train'}
         </button>
       </div>
+    </article>
+  );
+}
+
+function AwardsView({ company }: { company: CompanyView }) {
+  const { state, busy, bookScheduleEvent, advance } = useGameStore();
+  const [groupId, setGroupId] = useState(company.groups[0]?.id ?? '');
+  const group = company.groups.find((item) => item.id === groupId) ?? company.groups[0];
+  const awards = state?.awards ?? [];
+  const nextWeek = nextAwardWeek(company.week);
+  const season = awardSeasonForWeek(nextWeek);
+  const upcoming = awards.find((show) => show.week === nextWeek) ?? null;
+  const history = awards
+    .filter((show) => show.status === 'COMPLETED')
+    .sort((a, b) => b.week - a.week);
+  const attendance = group
+    ? company.scheduleEvents.find(
+        (event) =>
+          event.groupId === group.id &&
+          event.type === 'AWARDS' &&
+          event.startWeek === nextWeek &&
+          event.status === 'BOOKED',
+      )
+    : undefined;
+  const quote = group ? quoteScheduleEvent('AWARDS', group) : null;
+  const canReach = nextWeek <= company.week + BALANCE.schedule.horizonWeeks;
+  const canAttend =
+    Boolean(group) &&
+    Boolean(quote) &&
+    !attendance &&
+    canReach &&
+    company.cash >= quote!.cost &&
+    group!.chemistry >= quote!.chemistryMin;
+
+  return (
+    <div className="awards-view">
+      <section className="awards-hero">
+        <div>
+          <div className="panel-kicker">SEASON {season} · STARLIGHT AWARDS</div>
+          <h2>Prestige is the long game.</h2>
+          <p>
+            Every 12 weeks the industry gathers to crown its best. Nominees are announced one week
+            early; winners are decided with a ±{BALANCE.awards.rngSwing * 100}% swing.
+          </p>
+          <div className="award-formula">
+            <span>QUALITY <strong>{BALANCE.awards.weights.quality * 100}%</strong></span>
+            <span>FANDOM <strong>{BALANCE.awards.weights.fandom * 100}%</strong></span>
+            <span>HYPE <strong>{BALANCE.awards.weights.hype * 100}%</strong></span>
+            <span>REPUTATION <strong>{BALANCE.awards.weights.reputation * 100}%</strong></span>
+          </div>
+        </div>
+        <div className="awards-countdown">
+          <span>NEXT CEREMONY</span>
+          <strong>Week {String(nextWeek).padStart(2, '0')}</strong>
+          <small>{nextWeek - company.week} week{nextWeek - company.week === 1 ? '' : 's'} away</small>
+          <button type="button" className="secondary-btn" disabled={busy !== null} onClick={() => void advance()}>
+            {busy === 'advance' ? 'Closing the week…' : 'Advance week →'}
+          </button>
+        </div>
+      </section>
+
+      <div className="awards-layout">
+        <section className="panel awards-main-panel">
+          <div className="panel-heading">
+            <div>
+              <div className="panel-kicker">
+                {upcoming?.status === 'NOMINATED' ? 'NOMINEES ANNOUNCED' : 'UPCOMING SHOW'}
+              </div>
+              <h2>Season {season} nominations</h2>
+            </div>
+            <span className="count-pill">
+              {upcoming?.status === 'NOMINATED' ? 'Announced' : `Announcement week ${nextWeek - 1}`}
+            </span>
+          </div>
+          {upcoming ? (
+            <div className="category-list">
+              {upcoming.categories.map((category) => (
+                <AwardCategoryCard key={category.key} category={category} />
+              ))}
+            </div>
+          ) : (
+            <div className="award-empty">
+              <div className="empty-icon">✦</div>
+              <h3>The red carpet is being prepared</h3>
+              <p>
+                Nominees for Season {season} will be announced in week {nextWeek - 1}. Build release
+                quality, fandom and hype before the industry votes.
+              </p>
+              <div className="award-readiness">
+                {company.groups.map((item) => (
+                  <span key={item.id}>
+                    {item.name}: hype {formatNumber(item.hype)} · fandom {formatNumber(item.fandom)}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
+        <aside className="awards-side">
+          <section className="panel attendance-panel">
+            <div className="panel-kicker">RED CARPET</div>
+            <h2>Attend the ceremony</h2>
+            {!group ? (
+              <p className="muted">Form a group to attend.</p>
+            ) : (
+              <>
+                <label className="field">
+                  <span>Attending group</span>
+                  <select value={group.id} onChange={(event) => setGroupId(event.target.value)}>
+                    {company.groups.map((item) => (
+                      <option key={item.id} value={item.id}>{item.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="attendance-facts">
+                  <div><span>Prep cost</span><strong>{formatCr(quote!.cost)}</strong></div>
+                  <div><span>Chemistry needed</span><strong>{quote!.chemistryMin}</strong></div>
+                  <div><span>Stamina / member</span><strong>⚡ {quote!.staminaCost}</strong></div>
+                  <div><span>Attended bonus</span><strong>+{(BALANCE.awards.attendanceRewardMultiplier - 1) * 100}% win rewards</strong></div>
+                </div>
+                {attendance ? (
+                  <p className="attendance-booked">✓ Attendance booked for week {nextWeek}</p>
+                ) : canReach ? (
+                  <button
+                    type="button"
+                    className="primary-btn big"
+                    disabled={busy !== null || !canAttend}
+                    onClick={() =>
+                      void bookScheduleEvent({ groupId: group.id, type: 'AWARDS', startWeek: nextWeek })
+                    }
+                  >
+                    {busy === 'schedule'
+                      ? 'Booking seats…'
+                      : !canAttend
+                        ? 'Not enough cash, stamina or chemistry'
+                        : `Book red carpet · ${formatCr(quote!.cost)}`}
+                  </button>
+                ) : (
+                  <p className="fine-print">
+                    Booking opens when the ceremony is within {BALANCE.schedule.horizonWeeks} weeks
+                    (week {Math.max(company.week + 1, nextWeek - BALANCE.schedule.horizonWeeks)}).
+                  </p>
+                )}
+              </>
+            )}
+          </section>
+
+          <section className="panel award-odds-panel">
+            <div className="panel-kicker">HOW IT WORKS</div>
+            <h3>Score, then swing</h3>
+            <p>
+              Nominees are ranked by the weighted score. At the ceremony each score receives a
+              ±{BALANCE.awards.rngSwing * 100}% swing, then the highest wins.
+            </p>
+            <ul>
+              <li>Winners: {formatCr(BALANCE.awards.rewards.winner.cash)} + prestige</li>
+              <li>Nominees: {formatCr(BALANCE.awards.rewards.nominee.cash)} consolation</li>
+              <li>Attendance boosts a winner’s rewards by {Math.round((BALANCE.awards.attendanceRewardMultiplier - 1) * 100)}%</li>
+            </ul>
+          </section>
+        </aside>
+      </div>
+
+      <section className="panel award-history-panel">
+        <div className="panel-heading">
+          <div>
+            <div className="panel-kicker">TROPHY CABINET</div>
+            <h2>Awards history</h2>
+          </div>
+          <span className="count-pill">{history.length} ceremonies</span>
+        </div>
+        {history.length === 0 ? (
+          <p className="muted">No ceremonies have been held yet. Season 1 is coming.</p>
+        ) : (
+          <div className="award-history-list">
+            {history.map((show) => (
+              <article className="award-history-card" key={show.id}>
+                <div className="award-history-head">
+                  <strong>Season {show.season}</strong>
+                  <span>Week {show.week}</span>
+                </div>
+                <div className="award-history-winners">
+                  {show.categories.map((category) => {
+                    const winner = category.nominees.find((nominee) => nominee.id === category.winnerId);
+                    return (
+                      <div key={category.key}>
+                        <span>{category.label}</span>
+                        <strong>{winner?.label ?? 'No winner'}</strong>
+                      </div>
+                    );
+                  })}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function AwardCategoryCard({ category }: { category: AwardCategoryView }) {
+  return (
+    <article className="award-category">
+      <div className="award-category-head">
+        <h3>{category.label}</h3>
+        <span>{category.nominees.length} nominees</span>
+      </div>
+      {category.nominees.length === 0 ? (
+        <p className="award-no-nominees">No eligible nominees in this category.</p>
+      ) : (
+        <div className="nominee-list">
+          {category.nominees.map((nominee, index) => (
+            <div
+              className={`nominee-row ${category.winnerId === nominee.id ? 'winner' : ''}`}
+              key={nominee.id}
+            >
+              <span className="nominee-rank">{category.winnerId === nominee.id ? '★' : index + 1}</span>
+              <div>
+                <strong>{nominee.label}</strong>
+                <span>{nominee.groupName} · {nominee.companyName} · Q{nominee.quality}</span>
+              </div>
+              <span className="nominee-score">{nominee.score.toFixed(1)}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </article>
   );
 }

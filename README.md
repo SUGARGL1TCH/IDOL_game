@@ -4,9 +4,9 @@ A browser-based entertainment-company management game. Build a label, sign talen
 train artists and — as the version roadmap unlocks — form groups, release music,
 promote, perform and win awards.
 
-**Current release: v0.4 — “Schedule Manager”**
+**Current release: v0.5 — “Awards Season”**
 
-## What works in v0.4
+## What works in v0.5
 
 - React + TypeScript + Vite company creation flow
   - name, emblem preset, focus, genre, archetype, difficulty
@@ -36,6 +36,13 @@ promote, perform and win awards.
   - costs and rewards resolve on the weekly tick; missed events are logged
   - rehearsal bonus applies to the same week’s major event
   - auto-scheduler fills empty weeks with low-risk fan meetings
+- Dedicated **Awards** tab and annual Starlight Awards:
+  - ceremony every 12 weeks; nominees announced one week before
+  - four categories: Group of the Year, Best Single, Best Album, Fan Favorite
+  - documented score formula: quality 40%, fandom 25%, hype 20%, reputation 15%
+  - ±10% RNG winner swing, server-authoritative results
+  - winner/nominee cash and prestige rewards; red-carpet attendance boosts winners by 25%
+  - trophy cabinet with full ceremony history
 - Advance the week: scheduled events and releases resolve, active brand deals progress,
   salaries + facilities are deducted, stamina/morale update, bankruptcy after two consecutive
   negative weeks
@@ -43,7 +50,7 @@ promote, perform and win awards.
 - All economy numbers live in `packages/game-core/src/balance.config.ts`
 - Vitest tests for game-core, Jest tests for the server
 
-## Run v0.4 locally
+## Run v0.5 locally
 
 Requirements: Node.js 20+ and npm 10+.
 
@@ -74,15 +81,15 @@ packages/game-core   Pure game formulas + balance config + Vitest tests
 packages/shared-types  Serialisable client/server contracts
 ```
 
-## Playtest checklist (v0.4)
+## Playtest checklist (v0.5)
 
-1. Create a Normal company, hire at least 4 artists and form a group.
-2. Open the **Schedule** tab.
-3. Book a festival and a rehearsal in the same future week.
-4. Try to book a second major event in that week and confirm the server rejects it.
-5. Use the auto-scheduler to fill a few empty weeks with fan meetings.
-6. Advance one or more weeks and confirm costs, rewards, stamina and the Event Log update.
-7. Inspect Recent schedule results for completed/missed statuses.
+1. Create a company, hire 2+ artists, form a group and release a single.
+2. Build hype with promotion or fan meetings.
+3. Advance to week 11 and open the **Awards** tab to see Season 1 nominees.
+4. Book red-carpet attendance for week 12.
+5. Advance to week 12 and watch the winners resolve with the ±10% swing.
+6. Confirm cash, hype, fandom, reputation and morale rewards.
+7. Inspect the trophy cabinet and Event Log for the ceremony results.
 
 ## Roadmap
 

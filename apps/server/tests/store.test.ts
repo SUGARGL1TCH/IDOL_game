@@ -149,4 +149,38 @@ describe('in-memory game store', () => {
     expect(result.created).toBeGreaterThan(0);
     expect(result.company.scheduleEvents.every((event) => event.type === 'FANMEETING')).toBe(true);
   });
+
+  it('announces and resolves an awards ceremony with red-carpet attendance', () => {
+    const store = new GameStore();
+    store.createCompany({ ...companyInput, difficulty: 'EASY' });
+    store.hireRandomMember();
+    store.hireRandomMember();
+    const ids = store.getState().company!.members.map((member) => member.id);
+    const group = store.createGroup('Nova', ids).groups[0]!;
+    store.produceRelease({
+      groupId: group.id,
+      title: 'Aurora',
+      type: 'SINGLE',
+      genre: 'POP',
+      concept: 'BRIGHT',
+      budget: 5_000,
+      producerLevel: 1,
+    });
+
+    for (let index = 0; index < 10; index += 1) store.advanceWeek();
+    const before = store.getState();
+    expect(before.company!.week).toBe(11);
+    expect(before.awards).toHaveLength(1);
+    expect(before.awards[0]!.status).toBe('NOMINATED');
+    expect(before.awards[0]!.categories.some((category) => category.nominees.length > 0)).toBe(true);
+
+    store.bookScheduleEvent({ groupId: group.id, type: 'AWARDS', startWeek: 12 });
+    store.advanceWeek();
+    const after = store.getState();
+    expect(after.company!.week).toBe(12);
+    expect(after.awards[0]!.status).toBe('COMPLETED');
+    expect(after.awards[0]!.categories.some((category) => category.winnerId !== null)).toBe(true);
+    expect(after.eventLog.some((entry) => entry.message.includes('won'))).toBe(true);
+    expect(after.company!.scheduleEvents.some((event) => event.type === 'AWARDS' && event.status === 'COMPLETED')).toBe(true);
+  });
 });

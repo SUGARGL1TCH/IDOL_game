@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  AwardShowView,
   BrandDealView,
   BrandOfferView,
   CompanyCreateInput,
@@ -12,7 +13,6 @@ import type {
   ReleaseInput,
   ReleaseView,
   ScheduleBookingInput,
-  ScheduleEventType,
   ScheduleEventView,
   Stats,
   TalentCandidate,
@@ -20,8 +20,10 @@ import type {
 import {
   BALANCE,
   applyTraining,
+  awardSeasonForWeek,
   brandDealAudienceGains,
   brandDealIsAcceptable,
+  buildAwardShow,
   buildGroupChemistry,
   createRng,
   decayGroupHype,
@@ -30,11 +32,14 @@ import {
   getProducerTier,
   getTrainingQuote,
   groupImage,
+  isAwardAnnouncementWeek,
+  isAwardCeremonyWeek,
   planAutoFanMeetings,
   productionCost,
   projectPerformance,
   projectedReleaseWeek,
   quoteScheduleEvent,
+  resolveAwardShow,
   resolvePerformance,
   resolveReleaseOutcome,
   resolveScheduledEvent,
@@ -61,6 +66,7 @@ interface StoredCompany extends Omit<CompanyView, 'members' | 'groups' | 'releas
 interface StoreState {
   company: StoredCompany | null;
   eventLog: EventLogEntry[];
+  awards: AwardShowView[];
   gameOver: boolean;
   hiredTalent: Set<string>;
   socialPromotions: Map<string, number>;
@@ -71,6 +77,7 @@ function initialState(): StoreState {
   return {
     company: null,
     eventLog: [],
+    awards: [],
     gameOver: false,
     hiredTalent: new Set(),
     socialPromotions: new Map(),
@@ -122,6 +129,7 @@ export class GameStore {
     return {
       company: company ? this.toCompanyView(company) : null,
       eventLog: this.state.eventLog.slice(-20).reverse(),
+      awards: this.state.awards.slice().sort((a, b) => a.week - b.week),
       upkeep: company ? this.calculateUpkeep(company) : 0,
       gameOver: this.state.gameOver,
       serverVersion: SERVER_VERSION,
@@ -579,6 +587,7 @@ export class GameStore {
     this.state.socialPromotions.clear();
     this.state.performances.clear();
     for (const entry of result.log) this.addLog(entry.kind, entry.message);
+    this.handleAwards(company);
     if (!result.gameOver) {
       this.addLog('week', `Advanced to week ${company.week}.`);
     }
@@ -588,6 +597,120 @@ export class GameStore {
       message: `Week ${currentWeek} closed. Upkeep ${result.upkeep.toLocaleString()} Cr.`,
       gameOver: result.gameOver,
     };
+  }
+
+  private handleAwards(company: StoredCompany): void {
+    const week = company.week;
+    const awardCompanies = [
+      {
+        id: company.id,
+        name: company.name,
+        reputation: company.reputation,
+        groups: company.groups.map((group) => ({
+          id: group.id,
+          name: group.name,
+          fandom: group.fandom,
+          hype: group.hype,
+          releases: company.releases
+            .filter((release) => release.groupId === group.id && release.status === 'RELEASED')
+            .map((release) => ({
+              id: release.id,
+              title: release.title,
+              type: release.type,
+              quality: release.quality,
+              releaseWeek: release.releaseWeek,
+              status: release.status,
+              genre: release.genre,
+            })),
+        })),
+      },
+    ];
+
+    if (isAwardAnnouncementWeek(week)) {
+      const showWeek = week + BALANCE.awards.announceWeeksBefore;
+      if (!this.state.awards.some((show) => show.week === showWeek)) {
+        const season = awardSeasonForWeek(showWeek);
+        const show = buildAwardShow({
+          id: randomUUID(),
+          week: showWeek,
+          season,
+          companies: awardCompanies,
+        });
+        this.state.awards.push(show);
+        const categorySummary = show.categories
+          .filter((category) => category.nominees.length > 0)
+          .map((category) => `${category.label}: ${category.nominees.map((nominee) => nominee.label).join(', ')}`)
+          .join(' · ');
+        this.addLog(
+          'award',
+          `Season ${season} nominees announced for week ${showWeek}. ${categorySummary || 'No eligible nominees.'}`,
+        );
+      }
+    }
+
+    if (isAwardCeremonyWeek(week)) {
+      const existingIndex = this.state.awards.findIndex(
+        (show) => show.week === week && show.status === 'NOMINATED',
+      );
+      let show = existingIndex >= 0 ? this.state.awards[existingIndex]! : null;
+      if (!show) {
+        show = buildAwardShow({
+          id: randomUUID(),
+          week,
+          season: awardSeasonForWeek(week),
+          companies: awardCompanies,
+        });
+        this.state.awards.push(show);
+      }
+      const attendedGroupIds = new Set(
+        company.scheduleEvents
+          .filter(
+            (event) =>
+              event.type === 'AWARDS' &&
+              event.status === 'COMPLETED' &&
+              event.startWeek === week,
+          )
+          .map((event) => event.groupId),
+      );
+      const resolution = resolveAwardShow(
+        show,
+        createRng(`${company.id}:awards:${show.id}`),
+        attendedGroupIds,
+      );
+      show = resolution.show;
+      const currentIndex = this.state.awards.findIndex((item) => item.id === show!.id);
+      if (currentIndex >= 0) this.state.awards[currentIndex] = show;
+      else this.state.awards.push(show);
+
+      for (const reward of resolution.rewards) {
+        company.cash += reward.cash;
+        company.reputation = Math.round((company.reputation + reward.reputation) * 100) / 100;
+        const group = company.groups.find((item) => item.id === reward.groupId);
+        if (group) {
+          group.hype = Math.min(BALANCE.promotion.social.hypeCap, group.hype + reward.hype);
+          group.fandom = Math.max(0, group.fandom + reward.fandom);
+        }
+        for (const member of company.members) {
+          if (member.groupId === reward.groupId) {
+            member.morale = Math.min(100, member.morale + reward.morale);
+          }
+        }
+      }
+
+      for (const category of show.categories) {
+        if (!category.winnerId) continue;
+        const winner = category.nominees.find((nominee) => nominee.id === category.winnerId);
+        if (!winner) continue;
+        this.addLog(
+          'award',
+          `${winner.label} (${winner.companyName}) won ${category.label} at the Season ${show.season} Starlight Awards.`,
+        );
+      }
+      this.addLog(
+        'award',
+        `Season ${show.season} awards ceremony complete. ${resolution.rewards.filter((reward) => reward.place === 'winner').length} category wins resolved.`,
+      );
+    }
   }
 
   private progressBrandDeals(company: StoredCompany, currentWeek: number): void {

@@ -2,6 +2,29 @@
 
 All notable changes to Label Tycoon are documented here. Each playable release is tagged.
 
+## [v0.5] — 2026-12-08 — “Awards Season”
+
+### Added
+- Annual Starlight Awards every 12 weeks with four categories:
+  Group of the Year, Best Single, Best Album and Fan Favorite.
+- Nominee announcements one week before the ceremony, written to the Event Log.
+- Pure award engine:
+  - documented weighted score (quality 40%, fandom 25%, hype 20%, reputation 15%)
+  - top-five nominee generation across groups and releases
+  - deterministic winner selection with a ±10% RNG swing
+  - winner and nominee rewards for cash, hype, fandom, reputation and morale
+  - red-carpet attendance multiplier for winning groups
+- Awards tab with season countdown, nominee category cards, scores, attendance booking,
+  formula explainer and trophy-cabinet history.
+- Award attendance uses the existing `AWARDS` schedule-event type (prep cost, stamina,
+  chemistry requirement) and feeds the reward multiplier.
+- Vitest award suite and Jest end-to-end ceremony test.
+
+### Changed
+- Server game state now includes award shows.
+- Version stamps move to v0.5; navigation adds Awards.
+- Booking UI now exposes award attendance indirectly through the Awards tab.
+
 ## [v0.4] — 2026-12-08 — “Schedule Manager”
 
 ### Added

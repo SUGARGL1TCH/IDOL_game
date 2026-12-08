@@ -46,6 +46,17 @@ export type ScheduleEventType = (typeof SCHEDULE_EVENT_TYPES)[number];
 export const SCHEDULE_EVENT_STATUSES = ['BOOKED', 'COMPLETED', 'MISSED'] as const;
 export type ScheduleEventStatus = (typeof SCHEDULE_EVENT_STATUSES)[number];
 
+export const AWARD_STATUSES = ['NOMINATED', 'COMPLETED'] as const;
+export type AwardShowStatus = (typeof AWARD_STATUSES)[number];
+
+export const AWARD_CATEGORY_KEYS = [
+  'GROUP_OF_YEAR',
+  'BEST_SINGLE',
+  'BEST_ALBUM',
+  'FAN_FAVORITE',
+] as const;
+export type AwardCategoryKey = (typeof AWARD_CATEGORY_KEYS)[number];
+
 export type StatKey = 'vocal' | 'dance' | 'rap' | 'visual' | 'charisma';
 
 export interface Stats {
@@ -215,9 +226,37 @@ export interface TalentCandidate {
   overall: number;
 }
 
+export interface AwardNomineeView {
+  id: string;
+  companyId: string;
+  companyName: string;
+  groupId: string;
+  groupName: string;
+  releaseId?: string;
+  label: string;
+  quality: number;
+  score: number;
+}
+
+export interface AwardCategoryView {
+  key: AwardCategoryKey;
+  label: string;
+  nominees: AwardNomineeView[];
+  winnerId: string | null;
+}
+
+export interface AwardShowView {
+  id: string;
+  season: number;
+  week: number;
+  status: AwardShowStatus;
+  categories: AwardCategoryView[];
+}
+
 export interface GameStateView {
   company: CompanyView | null;
   eventLog: EventLogEntry[];
+  awards: AwardShowView[];
   upkeep: number;
   gameOver: boolean;
   serverVersion: string;
