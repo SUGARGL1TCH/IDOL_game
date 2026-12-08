@@ -3,11 +3,13 @@ import type {
   Focus,
   Genre,
   GroupView,
+  MarketTrendView,
   ReleaseType,
   ReleaseView,
   Stats,
 } from '@label/shared-types';
 import { BALANCE } from './balance.config';
+import { marketAlignment } from './market';
 import { clamp, round, type Rng } from './rng';
 
 export type ReleaseTypeConfig = (typeof BALANCE.production.types)[ReleaseType];
@@ -71,6 +73,7 @@ export interface QualityInput {
   genre: Genre;
   focus: Focus;
   concept: Concept;
+  trend?: Pick<MarketTrendView, 'dominantGenre' | 'dominantConcept' | 'modifier'>;
 }
 
 export interface QualityResult {
@@ -95,6 +98,9 @@ export function rollReleaseQuality(input: QualityInput, rng: Rng): QualityResult
     1,
   );
   const focusBonus = BALANCE.focus[input.focus].trainingStat === 'charisma' ? 2 : 1;
+  const trendBonus = input.trend
+    ? marketAlignment(input.trend, input.genre, input.concept).qualityBonus
+    : 0;
   const raw =
     q.base +
     tier.skill * q.skillWeight +
@@ -103,6 +109,7 @@ export function rollReleaseQuality(input: QualityInput, rng: Rng): QualityResult
     input.chemistry * q.chemistryWeight +
     typeConfig.qualityBonus +
     focusBonus +
+    trendBonus +
     rng.range(-q.rngSwing, q.rngSwing);
   return {
     quality: round(clamp(raw, q.min, q.max)),
@@ -134,11 +141,13 @@ export function resolveReleaseOutcome(input: ReleaseResolutionInput, rng: Rng): 
   const release = BALANCE.production.release;
   const marketMultiplier = input.marketMultiplier ?? 1;
   const swing = rng.range(1 - stream.rngSwing, 1 + stream.rngSwing);
+  const effectiveFandom = Math.min(input.group.fandom, stream.fandomCap);
+  const effectiveHype = Math.min(input.group.hype, stream.hypeCap);
   const streams = Math.max(
     0,
     Math.round(
       input.release.quality *
-        (stream.base + input.group.fandom * stream.fandomWeight + input.group.hype * stream.hypeWeight) *
+        (stream.base + effectiveFandom * stream.fandomWeight + effectiveHype * stream.hypeWeight) *
         typeConfig.streamMultiplier *
         marketMultiplier *
         swing,

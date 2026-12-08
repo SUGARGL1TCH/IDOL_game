@@ -32,6 +32,7 @@ const companies: AwardCompanyInput[] = [
             releaseWeek: 2,
             status: 'RELEASED',
             genre: 'POP',
+            concept: 'BRIGHT',
           },
           {
             id: 'r2',
@@ -41,6 +42,7 @@ const companies: AwardCompanyInput[] = [
             releaseWeek: 4,
             status: 'RELEASED',
             genre: 'POP',
+            concept: 'BRIGHT',
           },
         ],
       },
@@ -72,6 +74,7 @@ const companies: AwardCompanyInput[] = [
             releaseWeek: 3,
             status: 'RELEASED',
             genre: 'ROCK',
+            concept: 'REBEL',
           },
         ],
       },

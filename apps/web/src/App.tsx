@@ -15,6 +15,7 @@ import {
   getProducerTier,
   getReleaseTypeConfig,
   getTrainingQuote,
+  marketAlignment,
   nextAwardWeek,
   overallRating,
   productionCost,
@@ -194,7 +195,7 @@ function AuthScreen() {
           <span>◈ Live WebSocket updates</span>
         </div>
         <div className="version-stamp">
-          <span className="live-dot" /> v0.7 · Multiplayer Worlds
+          <span className="live-dot" /> v0.8 · Market Trends &amp; Balance
         </div>
       </section>
 
@@ -506,7 +507,7 @@ function CompanyCreation() {
           ))}
         </ol>
         <div className="version-stamp">
-          <span className="live-dot" /> v0.7 · Multiplayer Worlds
+          <span className="live-dot" /> v0.8 · Market Trends &amp; Balance
         </div>
       </section>
 
@@ -716,7 +717,7 @@ function Dashboard({ company }: { company: CompanyView }) {
           >
             Awards
           </button>
-          <span className="view-tabs-note">v0.7 · Multiplayer Worlds</span>
+          <span className="view-tabs-note">v0.8 · Market Trends &amp; Balance</span>
         </nav>
 
         {view === 'overview' && (
@@ -762,6 +763,8 @@ function Dashboard({ company }: { company: CompanyView }) {
             />
           </div>
         </section>
+
+        <MarketStrip company={company} />
 
         <section className="main-grid">
           <div className="panel roster-panel">
@@ -824,13 +827,13 @@ function Dashboard({ company }: { company: CompanyView }) {
 
             <section className="panel tip-panel">
               <div className="panel-kicker">NEXT UP</div>
-              <h3>Market trends</h3>
-              <p>v0.8 rotates dominant genres and concepts, with alignment bonuses and a balance pass.</p>
+              <h3>Polish &amp; 2D scenes</h3>
+              <p>v0.9 adds the animated office/stage canvas, guided first week and sound design.</p>
               <div className="roadmap-line">
-                <span className="done">Awards</span>
                 <span className="done">Rivals</span>
                 <span className="done">Worlds</span>
-                <span>Markets</span>
+                <span className="done">Markets</span>
+                <span>Polish</span>
               </div>
             </section>
           </aside>
@@ -1045,6 +1048,47 @@ function MemberCard({
   );
 }
 
+function MarketStrip({ company }: { company: CompanyView }) {
+  const market = useGameStore((store) => store.state?.market);
+  if (!market) return null;
+  const current = market.current;
+  const aligned = company.genre === current.dominantGenre;
+  return (
+    <section className="market-strip">
+      <div className="market-now">
+        <span className="market-pulse" />
+        <div>
+          <div className="panel-kicker">MARKET TREND · WEEK {current.week}</div>
+          <strong>
+            {GENRE_LABELS[current.dominantGenre]} <em>/</em>{' '}
+            {CONCEPT_LABELS[current.dominantConcept]} is leading
+          </strong>
+        </div>
+      </div>
+      <div className="market-modifier">
+        <span>MARKET MODIFIER</span>
+        <strong>×{current.modifier.toFixed(2)}</strong>
+      </div>
+      <div className="market-alignment">
+        {aligned ? (
+          <span className="aligned">Your {GENRE_LABELS[company.genre]} label is aligned</span>
+        ) : (
+          <span>Your {GENRE_LABELS[company.genre]} label is off-trend</span>
+        )}
+        <small>Genre matching boosts release quality and revenue; concepts matter too.</small>
+      </div>
+      <div className="market-history">
+        {market.history.slice(-6).map((trend) => (
+          <span key={trend.week} title={`${GENRE_LABELS[trend.dominantGenre]} / ${CONCEPT_LABELS[trend.dominantConcept]}`}>
+            <em>{trend.week}</em>
+            {GENRE_LABELS[trend.dominantGenre].slice(0, 3).toUpperCase()}
+          </span>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function RivalStandings({ company }: { company: CompanyView }) {
   const rivals = useGameStore((store) => store.state?.rivals ?? []);
   const ownGroup = [...company.groups].sort((a, b) => b.hype - a.hype)[0];
@@ -1218,6 +1262,11 @@ function AwardsView({ company }: { company: CompanyView }) {
             <span>FANDOM <strong>{BALANCE.awards.weights.fandom * 100}%</strong></span>
             <span>HYPE <strong>{BALANCE.awards.weights.hype * 100}%</strong></span>
             <span>REPUTATION <strong>{BALANCE.awards.weights.reputation * 100}%</strong></span>
+            {state?.market?.current && (
+              <span>
+                TREND <strong>{GENRE_LABELS[state.market.current.dominantGenre]}</strong>
+              </span>
+            )}
           </div>
         </div>
         <div className="awards-countdown">
@@ -2246,6 +2295,7 @@ function StudioModal({
   const [concept, setConcept] = useState<Concept>('BRIGHT');
   const [budget, setBudget] = useState<number>(BALANCE.production.types.SINGLE.defaultBudget);
   const [producerLevel, setProducerLevel] = useState(2);
+  const market = useGameStore((store) => store.state?.market?.current);
   const group = company.groups.find((item) => item.id === groupId) ?? initialGroup;
   const typeConfig = getReleaseTypeConfig(type);
   const tier = getProducerTier(producerLevel);
@@ -2352,6 +2402,27 @@ function StudioModal({
               ))}
             </select>
           </label>
+          {market && (() => {
+            const alignment = marketAlignment(market, genre, concept);
+            return (
+              <div className={`market-hint ${alignment.genreAligned ? 'aligned' : ''}`}>
+                <div>
+                  <span>MARKET ALIGNMENT</span>
+                  <strong>
+                    {GENRE_LABELS[market.dominantGenre]} / {CONCEPT_LABELS[market.dominantConcept]}
+                  </strong>
+                </div>
+                <div>
+                  <span>Quality bonus</span>
+                  <strong>+{alignment.qualityBonus}</strong>
+                </div>
+                <div>
+                  <span>Revenue</span>
+                  <strong>×{(1 + alignment.revenueMultiplier).toFixed(2)}</strong>
+                </div>
+              </div>
+            );
+          })()}
           <div className="studio-summary">
             <div>
               <span>Total cost</span>

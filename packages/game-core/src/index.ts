@@ -7,4 +7,5 @@ export * from './promotion';
 export * from './schedule';
 export * from './awards';
 export * from './ai';
+export * from './market';
 export * from './economy';

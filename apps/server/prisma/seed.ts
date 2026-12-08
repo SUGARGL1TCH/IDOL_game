@@ -7,6 +7,7 @@ import {
   buildGroupChemistry,
   createRng,
   generateCandidatePool,
+  generateMarketTrend,
   groupImage,
   quoteScheduleEvent,
   resolveReleaseOutcome,
@@ -77,6 +78,19 @@ async function main() {
       await tx.worldMembership.create({
         data: { worldId: world.id, userId: user.id, role: 'owner' },
       });
+
+      for (let week = 1; week <= DEMO_WEEK; week += 1) {
+        const trend = generateMarketTrend(world.id, week);
+        await tx.marketTrend.create({
+          data: {
+            worldId: world.id,
+            week,
+            dominantGenre: trend.dominantGenre,
+            dominantConcept: trend.dominantConcept,
+            modifier: trend.modifier,
+          },
+        });
+      }
 
       const company = await tx.company.create({
         data: {

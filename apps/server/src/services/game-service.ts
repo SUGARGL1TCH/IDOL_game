@@ -7,6 +7,7 @@ import type {
   CompanyView,
   GameStateView,
   GroupCreateInput,
+  MarketTrendView,
   PerformanceVenue,
   Program,
   PublicWorldView,
@@ -29,6 +30,7 @@ import {
   decayGroupHype,
   generateBrandOffers,
   generateCandidatePool,
+  generateMarketTrend,
   getProducerTier,
   getTrainingQuote,
   groupImage,
@@ -39,6 +41,7 @@ import {
   projectPerformance,
   projectedReleaseWeek,
   quoteScheduleEvent,
+  releaseMarketMultiplier,
   resolveAwardShow,
   resolvePerformance,
   resolveReleaseOutcome,
@@ -62,7 +65,7 @@ import {
   acquireWorldTickLock,
   releaseWorldTickLock,
 } from '../redis';
-import { broadcastTick } from '../realtime';
+import { broadcastMarket, broadcastTick } from '../realtime';
 import {
   companyInclude,
   rivalInclude,
@@ -112,6 +115,7 @@ export class GameService {
         eventLog: [],
         awards: [],
         upkeep: 0,
+        market: null,
         gameOver: false,
         serverVersion: SERVER_VERSION,
       };
@@ -148,6 +152,43 @@ export class GameService {
       prisma.worldMembership.count({ where: { worldId: membership.worldId } }),
     ]);
 
+    let currentTrend = await prisma.marketTrend.findUnique({
+      where: {
+        worldId_week: { worldId: membership.worldId, week: membership.world.currentWeek },
+      },
+    });
+    if (!currentTrend) {
+      const generated = generateMarketTrend(membership.worldId, membership.world.currentWeek);
+      try {
+        currentTrend = await prisma.marketTrend.create({
+          data: {
+            worldId: membership.worldId,
+            week: generated.week,
+            dominantGenre: generated.dominantGenre,
+            dominantConcept: generated.dominantConcept,
+            modifier: generated.modifier,
+          },
+        });
+      } catch {
+        currentTrend = await prisma.marketTrend.findUnique({
+          where: {
+            worldId_week: { worldId: membership.worldId, week: membership.world.currentWeek },
+          },
+        });
+      }
+    }
+    const marketHistory = await prisma.marketTrend.findMany({
+      where: { worldId: membership.worldId },
+      orderBy: { week: 'desc' },
+      take: BALANCE.market.historyWeeks,
+    });
+    const market = currentTrend
+      ? {
+          current: trendToView(currentTrend),
+          history: marketHistory.map(trendToView).reverse(),
+        }
+      : null;
+
     const visibleLogs = logs.map((log) => {
       if (membership.world.fogOfWar && log.kind === 'rival' && log.companyId !== company?.id) {
         return {
@@ -169,6 +210,7 @@ export class GameService {
       rivals: rivals.map(toRivalView),
       eventLog: visibleLogs.map(toEventLogEntry),
       awards: awards.map(toAwardShowView),
+      market,
       upkeep,
       gameOver: Boolean(company && company.bankruptWeeks >= BALANCE.company.bankruptcyWeeks),
       serverVersion: SERVER_VERSION,
@@ -210,6 +252,7 @@ export class GameService {
         await tx.worldMembership.create({
           data: { worldId: world.id, userId, role: 'owner' },
         });
+        await createMarketForWeek(tx, world.id, 1);
         const aiCount = Math.min(3, Math.max(0, input.maxCompanies - 1));
         await createRivalCompanies(tx, world.id, world.id, 1, aiCount);
         await tx.eventLog.create({
@@ -347,6 +390,7 @@ export class GameService {
           },
         });
         if (!existingMembership) {
+          await createMarketForWeek(tx, worldId, world.currentWeek);
           await createRivalCompanies(tx, worldId, worldId);
         }
         await tx.eventLog.create({
@@ -596,6 +640,15 @@ export class GameService {
       }
       const members = company.members.filter((member) => member.groupId === group.id);
       const groupStats = averageStats(members.map((member) => statsFromMember(member)));
+      let trend = await tx.marketTrend.findUnique({
+        where: { worldId_week: { worldId: company.worldId, week: company.week } },
+      });
+      if (!trend) {
+        await createMarketForWeek(tx, company.worldId, company.week);
+        trend = await tx.marketTrend.findUnique({
+          where: { worldId_week: { worldId: company.worldId, week: company.week } },
+        });
+      }
       const quality = rollReleaseQuality(
         {
           type: input.type,
@@ -606,6 +659,7 @@ export class GameService {
           genre: input.genre,
           focus: company.focus as CompanyView['focus'],
           concept: input.concept,
+          trend: trend ? trendToView(trend) : undefined,
         },
         createRng(`${company.id}:release:${group.id}:${company.week}:${input.title}:${Date.now()}`),
       );
@@ -1006,9 +1060,10 @@ export class GameService {
         const currentWeek = context.membership.world.currentWeek;
         const newWeek = currentWeek + 1;
         tickedWeek = newWeek;
+        const newTrend = await ensureMarketForWeek(tx, worldId, newWeek);
 
         await this.resolvePlayerScheduleEvents(tx, company, currentWeek);
-        await this.resolvePlayerReleases(tx, company, currentWeek);
+        await this.resolvePlayerReleases(tx, company, currentWeek, newTrend);
         await this.progressBrandDeals(tx, company, currentWeek);
         for (const group of company.groups) {
           group.hype = decayGroupHype(group.hype);
@@ -1074,8 +1129,18 @@ export class GameService {
           });
         }
 
-        await this.runRivalAi(tx, worldId, newWeek);
-        await this.runAwards(tx, worldId, newWeek);
+        await this.runRivalAi(tx, worldId, newWeek, newTrend);
+        await this.runAwards(tx, worldId, newWeek, newTrend);
+        await tx.eventLog.create({
+          data: {
+            worldId,
+            companyId: company.id,
+            week: newWeek,
+            kind: 'market',
+            message: `Market trend: ${newTrend.dominantGenre} / ${newTrend.dominantConcept} leads at ×${newTrend.modifier.toFixed(2)}.`,
+            isPublic: true,
+          },
+        });
 
         await tx.world.update({
           where: { id: worldId },
@@ -1124,6 +1189,9 @@ export class GameService {
       rivalEvents: rivalLogs.map((entry) => entry.message),
       fogOfWar: world?.fogOfWar ?? true,
     });
+    if (state.market?.current) {
+      broadcastMarket(worldId, state.market.current);
+    }
     return state;
   }
 
@@ -1192,6 +1260,7 @@ export class GameService {
     tx: Tx,
     company: FullCompany,
     currentWeek: number,
+    trend: Prisma.MarketTrendGetPayload<object>,
   ): Promise<void> {
     const due = company.releases.filter(
       (release) => release.status === 'SCHEDULED' && release.releaseWeek <= currentWeek + 1,
@@ -1206,6 +1275,11 @@ export class GameService {
         {
           release: { type: release.type as 'SINGLE' | 'ALBUM', quality: release.quality },
           group: { fandom: group.fandom, hype: group.hype },
+          marketMultiplier: releaseMarketMultiplier(
+            trendToView(trend),
+            release.genre as ReleaseInput['genre'],
+            release.concept as ReleaseInput['concept'],
+          ),
         },
         createRng(`${company.id}:release-outcome:${release.id}`),
       );
@@ -1267,7 +1341,12 @@ export class GameService {
     }
   }
 
-  private async runRivalAi(tx: Tx, worldId: string, week: number): Promise<void> {
+  private async runRivalAi(
+    tx: Tx,
+    worldId: string,
+    week: number,
+    trend: Prisma.MarketTrendGetPayload<object>,
+  ): Promise<void> {
     const rivals = await tx.company.findMany({
       where: { worldId, isAI: true },
       include: companyInclude,
@@ -1294,6 +1373,7 @@ export class GameService {
           week,
           aggression: BALANCE.difficulty[rival.difficulty as CompanyView['difficulty']].rivalAggression,
           groups,
+          marketTrend: trendToView(trend),
         },
         `${worldId}:rival:${rival.id}:${week}`,
       );
@@ -1339,7 +1419,12 @@ export class GameService {
     }
   }
 
-  private async runAwards(tx: Tx, worldId: string, week: number): Promise<void> {
+  private async runAwards(
+    tx: Tx,
+    worldId: string,
+    week: number,
+    trend: Prisma.MarketTrendGetPayload<object>,
+  ): Promise<void> {
     const companies = await tx.company.findMany({
       where: { worldId },
       include: companyInclude,
@@ -1347,6 +1432,11 @@ export class GameService {
     const awardCompanies: AwardCompanyInput[] = companies.map((company) =>
       awardInputFromCompany(company),
     );
+    const awardTrend = {
+      dominantGenre: trend.dominantGenre as ReleaseInput['genre'],
+      dominantConcept: trend.dominantConcept as ReleaseInput['concept'],
+      modifier: trend.modifier,
+    };
 
     if (isAwardAnnouncementWeek(week)) {
       const showWeek = week + 1;
@@ -1359,6 +1449,7 @@ export class GameService {
           week: showWeek,
           season: awardSeasonForWeek(showWeek),
           companies: awardCompanies,
+          trend: awardTrend,
         });
         const created = await tx.awardShow.create({
           data: {
@@ -1397,6 +1488,7 @@ export class GameService {
           week,
           season: awardSeasonForWeek(week),
           companies: awardCompanies,
+          trend: awardTrend,
         });
         record = await tx.awardShow.create({
           data: {
@@ -1554,6 +1646,52 @@ export class GameService {
   }
 }
 
+function trendToView(trend: {
+  week: number;
+  dominantGenre: string;
+  dominantConcept: string;
+  modifier: number;
+}): MarketTrendView {
+  return {
+    week: trend.week,
+    dominantGenre: trend.dominantGenre as MarketTrendView['dominantGenre'],
+    dominantConcept: trend.dominantConcept as MarketTrendView['dominantConcept'],
+    modifier: trend.modifier,
+  };
+}
+
+async function createMarketForWeek(tx: Tx, worldId: string, week: number): Promise<void> {
+  const trend = generateMarketTrend(worldId, week);
+  await tx.marketTrend.upsert({
+    where: { worldId_week: { worldId, week } },
+    update: {},
+    create: {
+      worldId,
+      week,
+      dominantGenre: trend.dominantGenre,
+      dominantConcept: trend.dominantConcept,
+      modifier: trend.modifier,
+    },
+  });
+}
+
+async function ensureMarketForWeek(
+  tx: Tx,
+  worldId: string,
+  week: number,
+): Promise<Prisma.MarketTrendGetPayload<object>> {
+  let trend = await tx.marketTrend.findUnique({
+    where: { worldId_week: { worldId, week } },
+  });
+  if (!trend) {
+    await createMarketForWeek(tx, worldId, week);
+    trend = await tx.marketTrend.findUnique({
+      where: { worldId_week: { worldId, week } },
+    });
+  }
+  return trend!;
+}
+
 function awardInputFromCompany(company: FullCompany): AwardCompanyInput {
   return {
     id: company.id,
@@ -1574,6 +1712,7 @@ function awardInputFromCompany(company: FullCompany): AwardCompanyInput {
           releaseWeek: release.releaseWeek,
           status: release.status as 'SCHEDULED' | 'RELEASED',
           genre: release.genre as CompanyView['genre'],
+          concept: release.concept as ReleaseInput['concept'],
         })),
     })),
   };

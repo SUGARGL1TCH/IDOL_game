@@ -2,6 +2,31 @@
 
 All notable changes to Label Tycoon are documented here. Each playable release is tagged.
 
+## [v0.8] — 2026-12-08 — “Market Trends & Balance”
+
+### Added
+- Weekly deterministic market rotation (`generateMarketTrend`) with dominant genre,
+  dominant concept and a ×0.88–×1.22 market modifier.
+- Market alignment formulas:
+  - +4 quality for matching genre, +2 for matching concept
+  - +18% / +10% release revenue bonuses, scaled by the weekly modifier
+  - +6 / +3 award trend bonuses in the award score
+- Persisted `MarketTrend` rows and 8-week history; analytics fallback creates missing weeks.
+- Market ticker on the dashboard, alignment preview in the Studio composer and trend
+  weight badge in Awards.
+- AI and player releases both respect market quality/revenue alignment.
+- Market changes broadcast over WebSockets and logged to the Event Log.
+- 20-game × 104-week balance simulation and tuning:
+  - effective fandom/hype caps in the stream formula to avoid runaway inflation
+  - verification that all 20 seeded competent-player runs survive two in-game years
+- `BALANCE.worlds` configuration for world-size limits.
+
+### Changed
+- Release revenue formula now uses capped audience contribution and market multipliers.
+- Awards trend bonus accounts for both genre and concept alignment.
+- Starting cash remains 100,000 Cr on Normal as required by the core rules.
+- Version stamps move to v0.8.
+
 ## [v0.7] — 2026-12-08 — “Multiplayer Worlds”
 
 ### Added

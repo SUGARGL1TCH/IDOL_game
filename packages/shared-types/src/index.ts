@@ -312,12 +312,25 @@ export interface RivalCompanyView {
   isAI: boolean;
 }
 
+export interface MarketTrendView {
+  week: number;
+  dominantGenre: Genre;
+  dominantConcept: Concept;
+  modifier: number;
+}
+
+export interface MarketStateView {
+  current: MarketTrendView;
+  history: MarketTrendView[];
+}
+
 export interface GameStateView {
   company: CompanyView | null;
   world: WorldSummaryView | null;
   rivals: RivalCompanyView[];
   eventLog: EventLogEntry[];
   awards: AwardShowView[];
+  market: MarketStateView | null;
   upkeep: number;
   gameOver: boolean;
   serverVersion: string;

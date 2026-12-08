@@ -3,11 +3,13 @@ import type {
   AwardCategoryView,
   AwardNomineeView,
   AwardShowView,
+  Concept,
   Genre,
   ReleaseStatus,
   ReleaseType,
 } from '@label/shared-types';
 import { BALANCE } from './balance.config';
+import { marketAlignment } from './market';
 import { clamp, createRng, round, type Rng } from './rng';
 
 export interface AwardReleaseInput {
@@ -18,6 +20,7 @@ export interface AwardReleaseInput {
   releaseWeek: number;
   status: ReleaseStatus;
   genre: Genre;
+  concept: Concept;
 }
 
 export interface AwardGroupInput {
@@ -65,7 +68,7 @@ export function computeAwardScore(input: AwardScoreInput): number {
 
 export interface AwardTrend {
   dominantGenre: Genre;
-  dominantConcept: string;
+  dominantConcept: Concept;
   modifier: number;
 }
 
@@ -86,8 +89,11 @@ function trendBonusFor(
   release: AwardReleaseInput | null,
   trend: AwardTrend | undefined,
 ): number {
-  if (!trend || !release || trend.dominantGenre !== release.genre) return 0;
-  return round(BALANCE.awards.trendBonus * clamp(trend.modifier, 0.8, 1.3));
+  if (!trend || !release) return 0;
+  const alignment = marketAlignment(trend, release.genre, release.concept);
+  const bonus =
+    alignment.awardBonus + (alignment.genreAligned ? BALANCE.awards.trendBonus : 0);
+  return round(bonus * clamp(trend.modifier, 0.8, 1.3));
 }
 
 function seasonWindow(week: number, season: number): { start: number; end: number } {

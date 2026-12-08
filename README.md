@@ -4,9 +4,9 @@ A browser-based entertainment-company management game. Build a label, sign talen
 train artists and — as the version roadmap unlocks — form groups, release music,
 promote, perform and win awards.
 
-**Current release: v0.7 — “Multiplayer Worlds”**
+**Current release: v0.8 — “Market Trends & Balance”**
 
-## What works in v0.7
+## What works in v0.8
 
 - React + TypeScript + Vite company creation flow
   - name, emblem preset, focus, genre, archetype, difficulty
@@ -62,12 +62,26 @@ promote, perform and win awards.
   - Socket.IO + Redis adapter broadcasts tick, nominations, results and rival events
   - fog of war masks rival event details in both the Event Log and live broadcasts
 - Lobby, World panel, invite copying and live-update notifications in the UI
+- Weekly market trends:
+  - deterministic genre + concept rotation for every world and week
+  - market modifier (×0.88–×1.22) scaling release streams/revenue
+  - genre/concept alignment quality bonuses (+4 / +2) and revenue bonuses
+  - award trend bonuses based on the best aligned release
+  - persisted 8-week history and a market ticker in the dashboard
+- Balance pass:
+  - named constants for all new market weights
+  - 20 seeded two-year simulations run in Vitest, each 104 weeks
+  - efficient-fan base cap prevents runaway stream inflation
+  - starting cash remains Easy 150k / Normal 100k / Hard 75k per the core spec
+  - result: 20/20 simulated competent players survive 104 weeks
+- Difficulty modifiers remain wired through cash, salary, training, talent quality
+  and rival aggression
 - Advancing the week resolves the player and all rivals, then runs shared awards
 - Event Log showing the last 20 resolved world events
 - All economy numbers live in `packages/game-core/src/balance.config.ts`
-- Vitest tests for game-core, Jest tests for backend auth helpers
+- Vitest tests for game-core (including balance simulation), Jest for backend auth
 
-## Run v0.7 locally
+## Run v0.8 locally
 
 Requirements: Node.js 20+, npm 10+, PostgreSQL 14+ and Redis 5+.
 
@@ -115,16 +129,15 @@ packages/game-core   Pure game formulas + balance config + Vitest tests
 packages/shared-types  Serialisable client/server contracts
 ```
 
-## Playtest checklist (v0.7)
+## Playtest checklist (v0.8)
 
-1. Log in (or continue as guest) and land in the world lobby.
-2. Create a public world, then found a company.
-3. Copy the invite code from the World panel.
-4. Open a second browser profile/tab, join with the code, and found a second company.
-5. Advance once from one player; the other player should see the world tick live.
-6. Try advancing again within the hour and confirm the shared cooldown message.
-7. Toggle fog of war as the owner and confirm rival event details hide/reveal.
-8. Reach an award window and confirm nominations/results broadcast to both tabs.
+1. Log in with the demo account and inspect the market ticker.
+2. Note the dominant genre/concept and the market modifier.
+3. Compose a release that matches the trend; confirm the alignment bonus preview.
+4. Release a mismatched track and compare its streams/revenue.
+5. Advance weeks and watch the market rotate in the ticker/history.
+6. Run `npm test` and inspect the 20-run balance simulation output.
+7. Advance toward two in-game years while playing efficiently; confirm no bankruptcy.
 
 ## Roadmap
 

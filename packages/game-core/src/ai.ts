@@ -1,5 +1,6 @@
-import type { Concept, Focus, Genre, Stats } from '@label/shared-types';
+import type { Concept, Focus, Genre, MarketTrendView, Stats } from '@label/shared-types';
 import { BALANCE } from './balance.config';
+import { releaseMarketMultiplier } from './market';
 import { createRng, round, type Rng } from './rng';
 import { rollReleaseQuality, resolveReleaseOutcome } from './production';
 
@@ -39,6 +40,7 @@ export interface AiWeekInput {
   week: number;
   aggression: number;
   groups: AiGroupInput[];
+  marketTrend?: MarketTrendView;
 }
 
 export interface AiProducedRelease {
@@ -116,6 +118,7 @@ export function simulateAiWeek(input: AiWeekInput, seed: string): AiWeekResult {
     const stats = averageStats(group.memberStats);
     const producerLevel = Math.max(1, Math.min(5, Math.round(1 + input.aggression * 2)));
     const producer = BALANCE.production.producerTiers[producerLevel - 1]!;
+    const concept = rng.pick(AI_CONCEPTS);
     const quality = rollReleaseQuality(
       {
         type: 'SINGLE',
@@ -125,13 +128,17 @@ export function simulateAiWeek(input: AiWeekInput, seed: string): AiWeekResult {
         chemistry: group.chemistry,
         genre: input.genre,
         focus: input.focus,
-        concept: rng.pick(AI_CONCEPTS),
+        concept,
+        trend: input.marketTrend,
       },
       rng,
     );
     const cost = config.releaseBudget + producer.fee;
+    const marketMultiplier = input.marketTrend
+      ? releaseMarketMultiplier(input.marketTrend, input.genre, concept)
+      : 1;
     const revenueOutcome = resolveReleaseOutcome(
-      { release: { type: 'SINGLE', quality: quality.quality }, group },
+      { release: { type: 'SINGLE', quality: quality.quality }, group, marketMultiplier },
       rng,
     );
     cash += revenueOutcome.revenue - cost;
@@ -147,7 +154,7 @@ export function simulateAiWeek(input: AiWeekInput, seed: string): AiWeekResult {
       title: rng.pick(AI_TITLES),
       type: 'SINGLE',
       genre: input.genre,
-      concept: rng.pick(AI_CONCEPTS),
+      concept,
       quality: quality.quality,
       budget: cost,
       releaseWeek: input.week,

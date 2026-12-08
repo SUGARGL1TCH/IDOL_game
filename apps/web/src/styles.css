@@ -1319,6 +1319,175 @@ select:focus {
   border-color: var(--ink);
 }
 
+/* ---------- Market ---------- */
+
+.market-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  background: linear-gradient(110deg, var(--ink), #27204b);
+  color: var(--white);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  padding: 0.85rem 1.2rem;
+  margin-bottom: 1rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.market-now {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.market-now .panel-kicker {
+  color: var(--mint);
+  margin-bottom: 0.1rem;
+}
+
+.market-now strong {
+  font-size: 0.88rem;
+}
+
+.market-now em {
+  font-style: normal;
+  color: var(--amber);
+}
+
+.market-pulse {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 0 5px rgba(31, 191, 146, 0.2);
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  50% { box-shadow: 0 0 0 9px rgba(31, 191, 146, 0.08); }
+}
+
+.market-modifier {
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid rgba(255, 254, 250, 0.2);
+  padding-left: 1rem;
+}
+
+.market-modifier span {
+  font-family: "Courier New", monospace;
+  font-size: 0.5rem;
+  letter-spacing: 0.1em;
+  color: rgba(255, 254, 250, 0.55);
+}
+
+.market-modifier strong {
+  color: var(--amber);
+  font-size: 1.15rem;
+}
+
+.market-alignment {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  border-left: 1px solid rgba(255, 254, 250, 0.2);
+  padding-left: 1rem;
+}
+
+.market-alignment span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: rgba(255, 254, 250, 0.65);
+}
+
+.market-alignment .aligned {
+  color: var(--mint);
+}
+
+.market-alignment small {
+  font-size: 0.58rem;
+  color: rgba(255, 254, 250, 0.42);
+}
+
+.market-history {
+  display: flex;
+  gap: 0.22rem;
+}
+
+.market-history span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.05rem;
+  font-family: "Courier New", monospace;
+  font-size: 0.52rem;
+  color: rgba(255, 254, 250, 0.55);
+  background: rgba(255, 254, 250, 0.08);
+  border-radius: 5px;
+  padding: 0.18rem 0.28rem;
+}
+
+.market-history em {
+  font-style: normal;
+  font-size: 0.45rem;
+  color: rgba(255, 254, 250, 0.35);
+}
+
+.market-hint {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr 0.8fr;
+  gap: 0.5rem;
+  background: var(--paper);
+  border: 1.5px dashed rgba(23, 20, 47, 0.3);
+  border-radius: 10px;
+  padding: 0.6rem 0.7rem;
+}
+
+.market-hint.aligned {
+  background: var(--mint-soft);
+  border-style: solid;
+  border-color: rgba(31, 191, 146, 0.5);
+}
+
+.market-hint div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.market-hint span {
+  font-size: 0.52rem;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+.market-hint strong {
+  font-size: 0.7rem;
+}
+
+@media (max-width: 1080px) {
+  .market-strip {
+    grid-template-columns: 1fr 1fr;
+  }
+  .market-alignment,
+  .market-modifier {
+    border-left: 0;
+    padding-left: 0;
+  }
+}
+
+@media (max-width: 520px) {
+  .market-strip,
+  .market-hint {
+    grid-template-columns: 1fr;
+  }
+  .market-history {
+    display: none;
+  }
+}
+
 /* ---------- Groups & releases ---------- */
 
 .standings-panel {

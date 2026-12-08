@@ -5,7 +5,7 @@
  */
 
 export const BALANCE = {
-  version: '0.7.0',
+  version: '0.8.0',
   currency: 'Cr',
 
   worlds: {
@@ -195,9 +195,11 @@ export const BALANCE = {
       max: 100,
     },
     streamFormula: {
-      base: 1_400,
-      fandomWeight: 120,
-      hypeWeight: 180,
+      base: 1_000,
+      fandomWeight: 80,
+      hypeWeight: 150,
+      fandomCap: 150,
+      hypeCap: 100,
       rngSwing: 0.1,
     },
     release: {
@@ -387,6 +389,20 @@ export const BALANCE = {
       rngSwing: 0.12,
       rewardRngSwing: 0.15,
       missedMoralePenalty: 5,
+    },
+  },
+
+  market: {
+    historyWeeks: 8,
+    modifierMin: 0.88,
+    modifierMax: 1.22,
+    alignment: {
+      genreRevenueBonus: 0.18,
+      conceptRevenueBonus: 0.1,
+      genreQualityBonus: 4,
+      conceptQualityBonus: 2,
+      genreAwardBonus: 6,
+      conceptAwardBonus: 3,
     },
   },
 
