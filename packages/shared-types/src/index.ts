@@ -1,0 +1,122 @@
+/**
+ * Shared, serialisable contracts used by the web client, server and game-core.
+ * Keep this package free of runtime dependencies.
+ */
+
+export const FOCUSES = ['VOCAL', 'DANCE', 'HIPHOP', 'IDOL', 'INDIE'] as const;
+export type Focus = (typeof FOCUSES)[number];
+
+export const GENRES = ['POP', 'HIPHOP', 'RNB', 'ROCK', 'EDM', 'BALLAD'] as const;
+export type Genre = (typeof GENRES)[number];
+
+export const ARCHETYPES = ['COED', 'BOY', 'GIRL', 'MIXED', 'SOLO_THEN_GROUP'] as const;
+export type Archetype = (typeof ARCHETYPES)[number];
+
+export const DIFFICULTIES = ['EASY', 'NORMAL', 'HARD'] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
+
+export const CONCEPTS = ['BRIGHT', 'DARK', 'RETRO', 'FUTURISTIC', 'EMOTIONAL', 'REBEL'] as const;
+export type Concept = (typeof CONCEPTS)[number];
+
+export const PROGRAMS = ['VOCAL', 'DANCE', 'RAP', 'VISUAL', 'CHARISMA'] as const;
+export type Program = (typeof PROGRAMS)[number];
+
+export type StatKey = 'vocal' | 'dance' | 'rap' | 'visual' | 'charisma';
+
+export interface Stats {
+  vocal: number;
+  dance: number;
+  rap: number;
+  visual: number;
+  charisma: number;
+}
+
+export interface MemberView {
+  id: string;
+  companyId: string;
+  name: string;
+  stats: Stats;
+  stamina: number;
+  morale: number;
+  loyalty: number;
+  traits: string[];
+  salary: number;
+  groupId: string | null;
+  lastTrainedWeek: number;
+}
+
+export interface GroupView {
+  id: string;
+  companyId: string;
+  name: string;
+  memberIds: string[];
+  chemistry: number;
+  hype: number;
+  fandom: number;
+  image: number;
+  subUnits: SubUnit[];
+}
+
+export interface SubUnit {
+  name: string;
+  memberIds: string[];
+}
+
+export interface CompanyView {
+  id: string;
+  name: string;
+  emblem: string;
+  focus: Focus;
+  genre: Genre;
+  archetype: Archetype;
+  difficulty: Difficulty;
+  cash: number;
+  reputation: number;
+  week: number;
+  bankruptWeeks: number;
+  groups: GroupView[];
+  members: MemberView[];
+}
+
+export interface EventLogEntry {
+  id: string;
+  week: number;
+  kind: string;
+  message: string;
+  createdAt: string;
+}
+
+export interface TalentCandidate {
+  id: string;
+  name: string;
+  stats: Stats;
+  traits: string[];
+  signingBonus: number;
+  salary: number;
+  overall: number;
+}
+
+export interface GameStateView {
+  company: CompanyView | null;
+  eventLog: EventLogEntry[];
+  upkeep: number;
+  gameOver: boolean;
+  serverVersion: string;
+}
+
+export interface ApiErrorBody {
+  error: {
+    code: string;
+    message: string;
+    details?: unknown;
+  };
+}
+
+export interface CompanyCreateInput {
+  name: string;
+  emblem: string;
+  focus: Focus;
+  genre: Genre;
+  archetype: Archetype;
+  difficulty: Difficulty;
+}
