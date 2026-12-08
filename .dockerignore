@@ -7,3 +7,8 @@ node_modules
 *.log
 coverage
 dump.rdb
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite

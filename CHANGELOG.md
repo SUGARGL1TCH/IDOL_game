@@ -2,6 +2,25 @@
 
 All notable changes to Label Tycoon are documented here. Each playable release is tagged.
 
+## [v1.0.1] — 2026-12-09 — “SQLite Local Build”
+
+### Changed
+- Replaced PostgreSQL with **SQLite via Prisma**; no database server required.
+- Removed Redis entirely:
+  - JWT sessions are stored and revoked in SQLite.
+  - Socket.IO uses the built-in in-memory adapter.
+  - World tick locking and API rate limiting are in-process.
+  - Privacy analytics use anonymous SQLite aggregate counters.
+- Simplified Docker Compose to one `app` container with a SQLite volume.
+- Fastify now serves the built frontend and API together on port **8080**.
+- Development server now runs Vite on **8080** (proxying API to 3001), so
+  `npm run dev` always opens the expected URL.
+- `npm start` builds and serves the full app on 8080.
+- SQLite-safe JSON encoding for member traits, group sub-units and award categories.
+- New SQLite migration generated and verified from an empty database.
+- README and environment examples rewritten for zero-infrastructure local play.
+- Docker/HTTPS edge now proxies directly to `app:8080`.
+
 ## [v1.0] — 2026-12-08 — “Public Web Build”
 
 ### Added

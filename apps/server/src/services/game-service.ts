@@ -61,11 +61,11 @@ import {
 import { config, SERVER_VERSION } from '../config';
 import { prisma } from '../db';
 import { GameError } from '../errors';
+import { recordAnalytics } from '../analytics';
 import {
   acquireWorldTickLock,
-  recordAnalytics,
   releaseWorldTickLock,
-} from '../redis';
+} from '../locks';
 import { broadcastMarket, broadcastTick } from '../realtime';
 import {
   companyInclude,
@@ -490,7 +490,7 @@ export class GameService {
           stamina: BALANCE.member.staminaStart,
           morale: BALANCE.member.moraleStart,
           loyalty: BALANCE.member.loyaltyStart,
-          traits: candidate.traits,
+          traits: JSON.stringify(candidate.traits),
           salary: candidate.salary,
           lastTrainedWeek: company.week - 1,
           talentKey: candidate.id,
@@ -531,7 +531,7 @@ export class GameService {
       const result = applyTraining(
         {
           stats: statsFromMember(member),
-          traits: member.traits,
+          traits: memberTraits(member),
           stamina: member.stamina,
           morale: member.morale,
         },
@@ -585,7 +585,7 @@ export class GameService {
         name: member.name,
         groupId: member.groupId,
         stats: statsFromMember(member),
-        traits: member.traits,
+        traits: memberTraits(member),
       }));
       const error = validateGroupFormation({
         memberIds: input.memberIds,
@@ -599,13 +599,13 @@ export class GameService {
           companyId: company.id,
           name,
           chemistry: buildGroupChemistry(
-            members.map((member) => ({ stats: statsFromMember(member), traits: member.traits })),
+            members.map((member) => ({ stats: statsFromMember(member), traits: memberTraits(member) })),
             company.archetype as CompanyView['archetype'],
           ),
           hype: BALANCE.group.hypeStart,
           fandom: BALANCE.group.fandomStart,
           image: groupImage(members.map((member) => statsFromMember(member))),
-          subUnits: [],
+          subUnits: '[]',
         },
       });
       await tx.member.updateMany({
@@ -1464,8 +1464,8 @@ export class GameService {
             week: showWeek,
             season: show.season,
             status: 'NOMINATED',
-            categories: show.categories as unknown as Prisma.InputJsonValue,
-            winners: [],
+            categories: JSON.stringify(show.categories),
+            winners: '[]',
           },
         });
         const summary = show.categories
@@ -1503,8 +1503,8 @@ export class GameService {
             week,
             season: show.season,
             status: 'NOMINATED',
-            categories: show.categories as unknown as Prisma.InputJsonValue,
-            winners: [],
+            categories: JSON.stringify(show.categories),
+            winners: '[]',
           },
         });
       }
@@ -1536,8 +1536,8 @@ export class GameService {
         where: { id: record.id },
         data: {
           status: 'COMPLETED',
-          categories: resolution.show.categories as unknown as Prisma.InputJsonValue,
-          winners: winners as unknown as Prisma.InputJsonValue,
+          categories: JSON.stringify(resolution.show.categories),
+          winners: JSON.stringify(winners),
         },
       });
       await this.applyAwardRewards(tx, resolution.rewards, companies);
@@ -1730,15 +1730,31 @@ function toAwardShowWithCategories(record: {
   season: number;
   week: number;
   status: string;
-  categories: Prisma.JsonValue;
+  categories: string;
 }): AwardShowView {
+  let categories: AwardCategoryView[] = [];
+  try {
+    const parsed = JSON.parse(record.categories);
+    if (Array.isArray(parsed)) categories = parsed as AwardCategoryView[];
+  } catch {
+    // Keep an empty category list if stored JSON is corrupt.
+  }
   return {
     id: record.id,
     season: record.season,
     week: record.week,
     status: record.status as AwardShowView['status'],
-    categories: (Array.isArray(record.categories) ? record.categories : []) as unknown as AwardCategoryView[],
+    categories,
   };
+}
+
+function memberTraits(member: { traits: string }): string[] {
+  try {
+    const parsed = JSON.parse(member.traits);
+    return Array.isArray(parsed) ? (parsed as string[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 function statsFromMember(member: {

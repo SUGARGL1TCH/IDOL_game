@@ -2,7 +2,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import bcrypt from 'bcryptjs';
 import type { AuthUser } from '@label/shared-types';
 import { config } from './config';
-import { getSession } from './redis';
+import { getSession } from './session';
 
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, config.bcryptRounds);

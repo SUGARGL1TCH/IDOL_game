@@ -219,7 +219,7 @@ function AuthScreen() {
           <span>◈ Live WebSocket updates</span>
         </div>
         <div className="version-stamp">
-          <span className="live-dot" /> v1.0 · Public Web Build
+          <span className="live-dot" /> v1.0.1 · SQLite Local Build
         </div>
       </section>
 
@@ -531,7 +531,7 @@ function CompanyCreation() {
           ))}
         </ol>
         <div className="version-stamp">
-          <span className="live-dot" /> v1.0 · Public Web Build
+          <span className="live-dot" /> v1.0.1 · SQLite Local Build
         </div>
       </section>
 
@@ -760,7 +760,7 @@ function Dashboard({ company }: { company: CompanyView }) {
           >
             Awards
           </button>
-          <span className="view-tabs-note">v1.0 · Public Web Build</span>
+          <span className="view-tabs-note">v1.0.1 · SQLite Local Build</span>
         </nav>
 
         <SceneCanvas scene={scene} />
@@ -871,7 +871,7 @@ function Dashboard({ company }: { company: CompanyView }) {
             </section>
 
             <section className="panel tip-panel">
-              <div className="panel-kicker">V1.0 SHIPPED</div>
+              <div className="panel-kicker">V1.0.1 SHIPPED</div>
               <h3>The full label loop</h3>
               <p>Hire, train, form, compose, promote, perform, tour the calendar and chase awards.</p>
               <div className="roadmap-line">

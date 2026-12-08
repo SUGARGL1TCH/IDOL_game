@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
@@ -16,6 +16,26 @@ model User {
   createdAt    DateTime          @default(now())
   companies    Company[]
   memberships  WorldMembership[]
+  sessions     Session[]
+}
+
+model Session {
+  id        String   @id
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model AnalyticsDaily {
+  id    String @id @default(cuid())
+  day   String
+  event String
+  count Int    @default(0)
+
+  @@unique([day, event])
 }
 
 model World {
@@ -92,7 +112,7 @@ model Member {
   stamina          Int      @default(100)
   morale           Int      @default(72)
   loyalty          Int      @default(50)
-  traits           String[] @default([])
+  traits           String   @default("[]")
   salary           Int
   groupId          String?
   lastTrainedWeek  Int      @default(0)
@@ -114,7 +134,7 @@ model Group {
   hype      Float           @default(8)
   fandom    Float           @default(3)
   image     Int             @default(50)
-  subUnits  Json            @default("[]")
+  subUnits  String          @default("[]")
   createdAt DateTime        @default(now())
   company   Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
   members   Member[]
@@ -192,8 +212,8 @@ model AwardShow {
   season     Int
   week       Int
   status     String   @default("NOMINATED")
-  categories Json     @default("[]")
-  winners    Json     @default("[]")
+  categories String   @default("[]")
+  winners    String   @default("[]")
   createdAt  DateTime @default(now())
   world      World    @relation(fields: [worldId], references: [id], onDelete: Cascade)
 

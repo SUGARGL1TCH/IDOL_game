@@ -1,73 +1,30 @@
 name: label-tycoon
 
 services:
-  postgres:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-label}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-labeltycoon}
-      POSTGRES_DB: ${POSTGRES_DB:-labeltycoon}
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-label} -d ${POSTGRES_DB:-labeltycoon}"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-
-  server:
+  app:
     build:
       context: .
       dockerfile: apps/server/Dockerfile
     restart: unless-stopped
     environment:
       NODE_ENV: production
-      PORT: 3001
+      PORT: 8080
       HOST: 0.0.0.0
-      DATABASE_URL: postgresql://${POSTGRES_USER:-label}:${POSTGRES_PASSWORD:-labeltycoon}@postgres:5432/${POSTGRES_DB:-labeltycoon}?schema=public
-      REDIS_URL: redis://redis:6379
+      DATABASE_URL: "file:/data/labeltycoon.db"
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production-please}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
       TICK_COOLDOWN_MS: ${TICK_COOLDOWN_MS:-3600000}
-      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080,http://127.0.0.1:8080,http://localhost,https://localhost,https://127.0.0.1}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080,http://127.0.0.1:8080,http://localhost,https://localhost}
+    volumes:
+      - sqlite_data:/data
     ports:
-      - "3001:3001"
+      - "8080:8080"
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8080/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 20
       start_period: 60s
 
-  web:
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
-    restart: unless-stopped
-    depends_on:
-      server:
-        condition: service_healthy
-    ports:
-      - "8080:80"
-
 volumes:
-  postgres_data:
-  redis_data:
+  sqlite_data:

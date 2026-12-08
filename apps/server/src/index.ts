@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import jwt from '@fastify/jwt';
 import rateLimit from '@fastify/rate-limit';
+import fastifyStatic from '@fastify/static';
 import { Server as SocketServer } from 'socket.io';
-import { createAdapter } from '@socket.io/redis-adapter';
 import { Prisma } from '@prisma/client';
 import { ZodError, z } from 'zod';
 import {
@@ -31,14 +33,11 @@ import {
 import { GameError } from './errors';
 import { gameService } from './services/game-service';
 import {
-  connectRedis,
   createSession,
   deleteSession,
   getSession,
-  recordAnalytics,
-  redisPub,
-  redisSub,
-} from './redis';
+} from './session';
+import { recordAnalytics } from './analytics';
 import { setRealtimeServer } from './realtime';
 
 const companyInput = z.object({
@@ -134,6 +133,23 @@ const worldSettingsInput = z.object({
 export async function buildServer() {
   const app = Fastify({ logger: true, trustProxy: true });
 
+  app.addContentTypeParser(
+    'application/json',
+    { parseAs: 'string' },
+    (_request, body, done) => {
+      const text = typeof body === 'string' ? body : body.toString('utf8');
+      if (!text || text.length === 0) {
+        done(null, {});
+        return;
+      }
+      try {
+        done(null, JSON.parse(text));
+      } catch (error) {
+        done(error as Error, undefined);
+      }
+    },
+  );
+
   await app.register(cors, {
     origin: config.corsOrigin.split(',').map((origin) => origin.trim()),
     credentials: true,
@@ -156,7 +172,6 @@ export async function buildServer() {
     cors: { origin: allowedOrigins, credentials: true },
     serveClient: false,
   });
-  io.adapter(createAdapter(redisPub, redisSub));
   io.use(async (socket, next) => {
     try {
       const token = socket.handshake.auth?.token ?? socket.handshake.query?.token;
@@ -191,7 +206,7 @@ export async function buildServer() {
   app.get('/api/health', async () => ({
     ok: true,
     version: SERVER_VERSION,
-    storage: 'postgres',
+    storage: 'sqlite',
   }));
 
   app.post('/api/auth/register', {
@@ -357,6 +372,23 @@ export async function buildServer() {
     gameService.restartCompany(currentUserId(request)),
   );
 
+  const webDist = path.resolve(__dirname, '../../web/dist');
+  if (fs.existsSync(path.join(webDist, 'index.html'))) {
+    await app.register(fastifyStatic, {
+      root: webDist,
+      prefix: '/',
+      wildcard: false,
+    });
+    app.setNotFoundHandler((request, reply) => {
+      if (request.url.startsWith('/api') || request.url.startsWith('/socket.io')) {
+        return reply.code(404).send({
+          error: { code: 'NOT_FOUND', message: 'Route not found.' },
+        });
+      }
+      return reply.sendFile('index.html');
+    });
+  }
+
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof GameError) {
       return reply.status(error.statusCode).send({
@@ -401,7 +433,6 @@ export async function buildServer() {
 }
 
 async function main() {
-  await connectRedis();
   const app = await buildServer();
   try {
     await app.listen({ port: config.port, host: config.host });

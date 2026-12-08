@@ -1,40 +1,54 @@
 # Label Tycoon
 
-**v1.0 — Public Web Build**
+**v1.0.1 — SQLite Local Build**
 
 A browser-playable, multiplayer-ready entertainment-company management game. Found a label,
 sign and train artists, form groups, release music, promote, perform, plan an eight-week
 calendar, survive market swings and chase the Starlight Awards.
 
-- Frontend: React 19 + TypeScript + Vite + Zustand + animated Canvas scenes
-- Backend: Fastify + TypeScript + Socket.IO
-- Data: PostgreSQL + Prisma ORM, Redis sessions/pub-sub
-- Auth: email/password JWT + guest mode
-- Deploy: Docker Compose (web, API, PostgreSQL, Redis) with optional Caddy HTTPS edge
+**Local-first stack:** React + TypeScript + Vite + Zustand frontend, Fastify + Socket.IO
+backend, Prisma + **SQLite**, no Redis, no external database. The app runs from a single
+folder and serves at **http://localhost:8080**.
 
 ---
 
-## Quick start — one command
+## Quick start
 
-Requirements: Docker Desktop / Docker Engine with Compose v2.
+Requirements: Node.js 20+ and npm 10+.
+
+```bash
+npm install
+cp .env.example .env   # PowerShell: Copy-Item .env.example .env
+npm run setup
+npm run dev
+```
+
+Open **http://localhost:8080**.
+
+- Demo login: `demo@labeltycoon.dev` / `demo1234`
+- Demo world invite code: `DEMO24`
+- SQLite database: `apps/server/prisma/labeltycoon.db`
+- Vite dev server (8080) proxies `/api` and `/socket.io` to Fastify on 3001.
+
+### Production-style local run
+
+```bash
+npm start
+```
+
+This builds the frontend and backend, then Fastify serves both the web app and API on
+**http://localhost:8080**. To run an already-built copy, use `npm run serve`.
+
+### Docker
 
 ```bash
 docker compose up --build
 ```
 
-Then open **http://localhost:8080**.
+Open **http://localhost:8080**. The single `app` container runs migrations, seeds the demo
+world and serves the browser app. SQLite data persists in the `sqlite_data` volume.
 
-- Demo login: `demo@labeltycoon.dev` / `demo1234`
-- Demo world invite code: `DEMO24`
-- API health: http://localhost:3001/api/health
-
-The API container applies Prisma migrations, idempotently seeds a demo company + three
-rival AI labels, then starts. PostgreSQL and Redis data live in named Docker volumes, so
-state survives restarts and `docker compose down` (use `docker compose down -v` to erase).
-
-### HTTPS
-
-Caddy provides an automatic-HTTPS edge. For a public domain:
+Optional HTTPS edge with Caddy:
 
 ```bash
 DOMAIN=labels.example.com \
@@ -42,19 +56,18 @@ JWT_SECRET='a-long-random-production-secret' \
 docker compose -f docker-compose.yml -f docker-compose.https.yml up --build -d
 ```
 
-Caddy obtains and renews the certificate automatically. For localhost it uses Caddy's
-local CA. The plain HTTP build remains available on port 8080.
+Caddy obtains and renews public certificates automatically. For localhost it uses Caddy's
+local CA; the plain HTTP endpoint remains on port 8080.
 
 ---
 
 ## Demo account and seed
 
-`npm run db:seed` (also run automatically by Docker) creates:
+`npm run db:seed` (and Docker startup) creates:
 
 - demo user `demo@labeltycoon.dev` / `demo1234`
 - public demo world **Starlight Circuit** (`DEMO24`)
-- **Aurora Sound**, a demo company with 5 artists, a formed group, a released single,
-  festival/rehearsal bookings and market history
+- **Aurora Sound**, with 5 artists, a formed group, a released single, future bookings and market history
 - three rival AI companies: **Velvet Riot**, **Static Bloom**, **Midnight Arc**
 
 The seed is idempotent and safe to run repeatedly.
@@ -67,77 +80,86 @@ The seed is idempotent and safe to run repeatedly.
 
 - **Company creation:** name, emblem, focus, preferred genre, group archetype, difficulty.
   Starting cash: Easy 150,000 Cr · Normal 100,000 Cr · Hard 75,000 Cr.
-- **Roster:** deterministic weekly talent pools, signing bonuses, weekly salaries, traits,
-  stamina, morale and loyalty. One training program per artist per week.
-- **Groups:** 2–24 members, chemistry from charisma/stat balance/traits/archetype, image,
-  hype and fandom.
-- **Studio:** singles (1 week) and albums (2 weeks), producer tiers, budgets, concept and
-  server-authoritative quality rolls.
+- **Roster:** deterministic talent pools, signing bonuses, salaries, traits, stamina, morale,
+  loyalty and one training program per artist per week.
+- **Groups:** 2–24 members, chemistry, image, hype, fandom and sub-units.
+- **Studio:** singles/albums, producer tiers, budgets, concepts and server-authoritative
+  quality rolls.
 - **Promotion:** social campaigns with scandal risk, image-gated brand deals, paid stage
-  performances with live-skill ticket revenue, weekly hype decay.
-- **Schedule:** 8-week calendar, one major event + one rehearsal per group/week, festivals,
-  charity, fan meetings, brand promos and awards attendance. Server validates cash, stamina,
-  chemistry and conflicts. Auto-scheduler fills fan meetings.
+  performances and weekly hype decay.
+- **Schedule:** 8-week calendar, one major event + one rehearsal per group/week, conflict
+  validation, event resolution and auto-scheduling.
 - **Market:** weekly genre/concept rotation with quality, revenue and award alignment bonuses.
-- **Awards:** four categories, nominee announcements one week early, ±10% RNG winner swing,
-  prestige/cash rewards and red-carpet attendance bonus.
-- **Multiplayer:** public/private worlds for 2–8 companies, invite codes, shared tick,
-  Redis-backed sessions and live Socket.IO events. Fog of war hides rival details.
-- **Rival AI:** weekly income, promotion, releases and awards participation.
-- **Persistence:** every action is server-authoritative and survives logout/redeploy.
-- **Presentation:** animated office/training/stage/board/red-carpet canvases, procedural
-  sound, tooltips and a five-step first-week guide.
+- **Awards:** four categories, nominees one week early, ±10% winner swing, prestige rewards
+  and red-carpet attendance bonus.
+- **Multiplayer:** public/private worlds, invite codes, shared tick cooldown, fog of war and
+  live Socket.IO updates. Realtime is in-process (intended for one app instance).
+- **Persistence:** everything is stored in SQLite; saves survive restarts.
+- **Presentation:** animated canvas scenes, procedural sound, tooltips and a five-step guide.
 
-### Core balance rules
+### Core rules
 
 - Max group size: 24. Roster cap: 40.
 - Normal starting cash: 100,000 Cr.
 - Weekly upkeep = salaries + 3,500 Cr facilities.
-- Bankruptcy after 2 consecutive weeks below 0 Cr.
+- Bankruptcy after two consecutive weeks below 0 Cr.
 - One major event + one rehearsal per group per week.
 - Award score: `quality*0.4 + fandom*0.25 + hype*0.2 + reputation*0.15 + trendBonus - sabotagePenalty`.
-- Shared worlds tick once per real-clock hour when 2+ humans are present; solo worlds advance freely.
+- Shared worlds tick once per real hour when 2+ humans are present; solo worlds advance freely.
 
-All numbers live in [`packages/game-core/src/balance.config.ts`](packages/game-core/src/balance.config.ts).
-UI game values are read from that config; there are no duplicated economy numbers in components.
+All tunable numbers live in
+[`packages/game-core/src/balance.config.ts`](packages/game-core/src/balance.config.ts).
+UI economy values are read from that config.
 
 ---
 
-## Local development (without Docker)
+## Why SQLite / no Redis
 
-Requirements: Node.js 20+, npm 10+, PostgreSQL 14+ and Redis 5+.
+This build is intentionally zero-infrastructure:
+
+- **SQLite via Prisma** replaces PostgreSQL. No database server to install.
+- **Database-backed JWT sessions** replace Redis sessions. Logout and session expiry remain
+  fully enforced.
+- **In-process Socket.IO broadcasts** replace Redis pub/sub. Multiplayer works across tabs
+  and players connected to the same running server.
+- **In-process tick lock and rate limiter** replace Redis locks/limits.
+- **SQLite aggregate counters** replace Redis analytics.
+- Docker runs one `app` service, not four.
+
+For horizontal scaling later, swap the session store, Socket.IO adapter and tick lock for a
+shared service.
+
+---
+
+## Local development
 
 ```bash
 cp .env.example .env
-
-createdb labeltycoon
-# edit DATABASE_URL in .env if needed
-
 npm install
 npm run db:generate
-npm run db:push        # or: npx prisma migrate deploy --schema apps/server/prisma/schema.prisma
+npm run db:push
 npm run db:seed
-
 npm run dev
 ```
 
-- Web: http://localhost:5173
-- API: http://localhost:3001
-- Vite proxies `/api` and `/socket.io` to Fastify.
+- Web: http://localhost:8080
+- API: http://localhost:3001 (dev only; Vite proxies to it)
+- `npm start`: build + serve web and API together on http://localhost:8080.
 
-### Useful root scripts
+### Useful scripts
 
 | Script | Purpose |
 | --- | --- |
-| `npm run dev` | Fastify + Vite concurrently |
-| `npm run build` | Build API bundle and production web assets |
+| `npm run dev` | Fastify 3001 + Vite 8080 concurrently |
+| `npm run setup` | Generate Prisma client, sync SQLite schema, seed |
+| `npm start` | Build and serve web + API on 8080 |
+| `npm run serve` | Start an already-built server |
+| `npm run build` | Build API bundle and web assets |
 | `npm test` | Vitest game-core + Jest backend tests |
 | `npm run typecheck` | Typecheck every workspace |
-| `npm run db:generate` | Prisma client generation |
-| `npm run db:push` | Sync schema to the database |
+| `npm run db:push` | Sync SQLite schema |
 | `npm run db:seed` | Idempotent demo seed |
-| `npm run docker:up` | `docker compose up --build` |
-| `npm run docker:https` | Compose + Caddy HTTPS edge |
+| `npm run docker:up` | Compose build/start |
 
 ---
 
@@ -145,65 +167,59 @@ npm run dev
 
 ```bash
 npm test
-```
-
-- **Vitest (`packages/game-core`)**: 50 tests covering talent, training, economy, groups,
-  releases, promotion, schedule validation/resolution, awards, AI, market trends and a
-  **20-game × 104-week balance simulation**.
-- **Jest (`apps/server`)**: password hashing/verification, guest naming and auth-user
-  serialisation.
-- Balance simulation result: **20/20 competent-player runs survive two in-game years**.
-
-```bash
 npm run typecheck
 npm run build
 ```
+
+- **Vitest (`packages/game-core`)**: 50 tests covering talent, training, economy, groups,
+  releases, promotion, scheduling, awards, AI, market trends and a
+  **20-game × 104-week balance simulation**.
+- **Jest (`apps/server`)**: password hashing/verification, guest naming and auth-user
+  serialisation.
+- Balance simulation: **20/20 competent-player runs survive two in-game years**.
 
 ---
 
 ## Architecture
 
 ```
-apps/web                 React + Vite client
-  src/components/        Canvas scenes, UI components
-  src/store.ts           Zustand game/auth store
-  src/socket.ts          Socket.IO client
-  src/sound.ts           Procedural Web Audio
-apps/server              Fastify API
-  prisma/schema.prisma   PostgreSQL schema
-  prisma/migrations/     Production migration
+apps/web                 React + Vite client, Socket.IO client, canvas scenes
+apps/server              Fastify API + static web serving
+  prisma/schema.prisma   SQLite schema
+  prisma/migrations/     SQLite migration
   prisma/seed.ts         Demo + rival seed
   src/services/          Authoritative game service + AI setup
-  src/auth.ts            bcrypt/JWT/Redis session guard
-  src/redis.ts           Session, tick lock, analytics, pub/sub
+  src/session.ts         Database-backed JWT sessions
+  src/analytics.ts       Anonymous SQLite counters
+  src/locks.ts           In-process tick lock
   src/realtime.ts        Socket.IO world broadcasts
-  Dockerfile             API image
+  src/index.ts           REST, auth, static client, WebSocket server
 packages/game-core       Pure formulas, balance config, Vitest
 packages/shared-types    Client/server contracts
-docker-compose.yml       Web + API + PostgreSQL + Redis
+docker-compose.yml       Single app container + SQLite volume
 docker-compose.https.yml Optional Caddy TLS edge
 ```
 
 ### Server-authoritative design
 
-- All mutations are Fastify routes requiring a JWT backed by a Redis session.
-- Cash, stats, group chemistry, release quality/streams, schedule conflicts, market
-  modifiers and award results are calculated server-side.
-- Client stores hold only the last server state; actions return full new state.
-- Shared world ticks use a Redis `SET NX` lock and an hourly cooldown for multi-human worlds.
+- All mutations require a JWT backed by a SQLite session row.
+- Cash, stats, chemistry, release quality/streams, schedule conflicts, market modifiers and
+  award results are calculated server-side.
+- Client stores hold the last server state; actions return the full new state.
+- Ticks use an in-process lock and the hourly multiplayer cooldown.
 - `world:<id>` rooms receive `world:tick`, `award:nominations`, `award:results`,
   `rival:event` and `market:update`.
+- When built, Fastify serves the SPA and API from the same origin on port 8080.
 
 ### Security and privacy
 
-- bcrypt password hashes; no plaintext passwords stored.
-- JWT expiry plus Redis session revocation on logout.
-- Global API rate limit (300/min/IP) with stricter limits for login, register and guest
-  creation.
-- CORS allow-list, `trustProxy`, nginx security headers and optional HTTPS/HSTS.
-- **Privacy-respecting analytics:** anonymous daily counters only in Redis
+- bcrypt password hashes; no plaintext passwords.
+- JWT expiry plus database session revocation on logout.
+- Global API rate limiting with stricter auth limits (in-memory, per process).
+- CORS allow-list, `trustProxy`, optional HTTPS/HSTS via Caddy.
+- **Privacy-respecting analytics:** anonymous daily SQLite counters only
   (`app_open`, `company_created`, `week_advanced`, `award_viewed`). No user IDs, emails,
-  cookies, IP addresses or arbitrary payloads are stored. Counters expire after 90 days.
+  cookies, IPs or arbitrary payloads are stored.
 
 ### API overview
 
@@ -211,7 +227,7 @@ docker-compose.https.yml Optional Caddy TLS edge
 | --- | --- | --- |
 | POST | `/api/auth/register` / `login` / `guest` | auth |
 | GET | `/api/auth/me` | current user |
-| GET | `/api/state` | full player state, rivals, market, awards, log |
+| GET | `/api/state` | player state, rivals, market, awards, log |
 | POST | `/api/company` | found a company |
 | POST | `/api/hire` / `train` | roster actions |
 | POST | `/api/groups` / `releases` | formation and production |
@@ -235,6 +251,7 @@ Every milestone is a playable browser build and a git tag:
 `v0.1` Shell & Numbers · `v0.2` Group & Release · `v0.3` Promotion Channels ·
 `v0.4` Schedule Manager · `v0.5` Awards Season · `v0.6` Persistence & Rival AI ·
 `v0.7` Multiplayer Worlds · `v0.8` Market Trends & Balance ·
-`v0.9` Polish & 2D Presentation · **`v1.0` Public Web Build**
+`v0.9` Polish & 2D Presentation · `v1.0` Public Web Build ·
+**`v1.0.1` SQLite Local Build**
 
-See [CHANGELOG.md](./CHANGELOG.md) for detailed release notes.
+See [CHANGELOG.md](./CHANGELOG.md).

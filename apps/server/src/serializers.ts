@@ -31,6 +31,16 @@ export const rivalInclude = {
 
 export type RivalCompany = Prisma.CompanyGetPayload<{ include: typeof rivalInclude }>;
 
+function parseArray<T>(value: string | null | undefined): T[] {
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? (parsed as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 export function toMemberView(member: FullCompany['members'][number]): MemberView {
   return {
     id: member.id,
@@ -46,7 +56,7 @@ export function toMemberView(member: FullCompany['members'][number]): MemberView
     stamina: member.stamina,
     morale: member.morale,
     loyalty: member.loyalty,
-    traits: [...member.traits],
+    traits: parseArray<string>(member.traits),
     salary: member.salary,
     groupId: member.groupId,
     lastTrainedWeek: member.lastTrainedWeek,
@@ -66,7 +76,7 @@ export function toGroupView(
     hype: group.hype,
     fandom: group.fandom,
     image: group.image,
-    subUnits: (Array.isArray(group.subUnits) ? group.subUnits : []) as unknown as SubUnit[],
+    subUnits: parseArray<SubUnit>(group.subUnits),
   };
 }
 
@@ -164,14 +174,14 @@ export function toAwardShowView(show: {
   season: number;
   week: number;
   status: string;
-  categories: Prisma.JsonValue;
+  categories: string;
 }): AwardShowView {
   return {
     id: show.id,
     season: show.season,
     week: show.week,
     status: show.status as AwardShowView['status'],
-    categories: (Array.isArray(show.categories) ? show.categories : []) as unknown as AwardCategoryView[],
+    categories: parseArray<AwardCategoryView>(show.categories),
   };
 }
 

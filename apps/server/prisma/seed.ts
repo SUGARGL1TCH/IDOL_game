@@ -130,7 +130,7 @@ async function main() {
             stamina: BALANCE.member.staminaStart,
             morale: BALANCE.member.moraleStart,
             loyalty: BALANCE.member.loyaltyStart,
-            traits: candidate.traits,
+            traits: JSON.stringify(candidate.traits),
             salary: candidate.salary,
             lastTrainedWeek: DEMO_WEEK - 1,
             talentKey: `demo:${candidate.id}`,
@@ -151,7 +151,7 @@ async function main() {
           hype: 24,
           fandom: 18,
           image: groupImage(stats),
-          subUnits: [],
+          subUnits: '[]',
         },
       });
       await tx.member.updateMany({

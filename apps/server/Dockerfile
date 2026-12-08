@@ -12,6 +12,7 @@ RUN npm ci
 COPY . .
 RUN npx prisma generate --schema apps/server/prisma/schema.prisma
 RUN npm run build -w @label/server
+RUN npm run build -w @label/web
 
 FROM node:22-alpine
 RUN apk add --no-cache openssl
@@ -20,6 +21,7 @@ COPY --from=build /app /app
 
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0
-EXPOSE 3001
+ENV PORT=8080
+EXPOSE 8080
 
 CMD ["sh", "-c", "npx prisma migrate deploy --schema apps/server/prisma/schema.prisma && npm run db:seed -w @label/server && node apps/server/dist/index.js"]

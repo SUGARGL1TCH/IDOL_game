@@ -134,7 +134,7 @@ export async function createRivalCompanies(
           stamina: BALANCE.member.staminaStart,
           morale: BALANCE.member.moraleStart,
           loyalty: BALANCE.member.loyaltyStart,
-          traits: candidate.traits,
+          traits: JSON.stringify(candidate.traits),
           salary: candidate.salary,
           lastTrainedWeek: 0,
           talentKey: `rival:${candidate.id}`,
@@ -156,7 +156,7 @@ export async function createRivalCompanies(
         hype: BALANCE.group.hypeStart,
         fandom: BALANCE.group.fandomStart,
         image: groupImage(memberStats),
-        subUnits: [],
+        subUnits: '[]',
       },
     });
     await tx.member.updateMany({
