@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import bcrypt from 'bcryptjs';
 import type { AuthUser } from '@label/shared-types';
 import { config } from './config';
+import { getSession } from './redis';
 
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, config.bcryptRounds);
@@ -14,6 +15,10 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
 export async function requireAuth(request: FastifyRequest, reply: FastifyReply): Promise<void> {
   try {
     await request.jwtVerify();
+    const sessionUser = await getSession(request.user.jti);
+    if (!sessionUser || sessionUser !== request.user.sub) {
+      throw new Error('Session expired');
+    }
   } catch {
     await reply.code(401).send({
       error: { code: 'UNAUTHORIZED', message: 'Please sign in to continue.' },

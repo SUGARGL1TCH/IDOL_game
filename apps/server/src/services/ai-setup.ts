@@ -87,10 +87,11 @@ export async function createRivalCompanies(
   worldId: string,
   worldSeed: string,
   week = 1,
+  count = RIVAL_SPECS.length,
 ): Promise<string[]> {
   const createdIds: string[] = [];
 
-  for (const [index, spec] of RIVAL_SPECS.entries()) {
+  for (const [index, spec] of RIVAL_SPECS.slice(0, Math.max(0, count)).entries()) {
     const company = await tx.company.create({
       data: {
         worldId,

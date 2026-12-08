@@ -54,6 +54,7 @@ import {
   type Stats,
 } from '@label/shared-types';
 import { useGameStore } from './store';
+import { connectSocket, disconnectSocket, type RealtimeEvent } from './socket';
 
 const EMBLEMS = ['✦', '♛', '◈', '☾', '⚡', '✹', '❖', '♬'];
 const STAT_LABELS: Record<keyof MemberView['stats'], string> = {
@@ -68,11 +69,46 @@ const formatCr = (value: number) => `${Math.round(value).toLocaleString('en-US')
 const formatNumber = (value: number) => Math.round(value).toLocaleString('en-US');
 
 export function App() {
-  const { state, user, loading, error, clearError, init } = useGameStore();
+  const { state, user, loading, error, notice, clearError, clearNotice, init, refresh, notify } =
+    useGameStore();
 
   useEffect(() => {
     void init();
   }, [init]);
+
+  useEffect(() => {
+    if (!user || !state?.world?.id) {
+      disconnectSocket();
+      return;
+    }
+    connectSocket((event: RealtimeEvent, payload: unknown) => {
+      const store = useGameStore.getState();
+      if (event === 'world:tick') {
+        const tick = payload as { week?: number; actorUserId?: string };
+        if (tick.actorUserId !== user.id) {
+          store.notify(`Live update: the world advanced to week ${tick.week}.`);
+        }
+        void store.refresh();
+      } else if (event === 'award:nominations') {
+        store.notify('Award nominations just dropped. Check the Awards tab.');
+        void store.refresh();
+      } else if (event === 'award:results') {
+        store.notify('The Starlight Awards results are in.');
+        void store.refresh();
+      } else if (event === 'rival:event') {
+        const rival = payload as { masked?: boolean; message?: string; messages?: string[] };
+        store.notify(
+          rival.masked
+            ? rival.message ?? 'A rival label made a major move.'
+            : rival.messages?.[0] ?? 'A rival label made a major move.',
+        );
+        void store.refresh();
+      } else if (event === 'world:update') {
+        void store.refresh();
+      }
+    });
+    return () => disconnectSocket();
+  }, [user, state?.world?.id, refresh, notify]);
 
   if (loading) {
     return (
@@ -94,12 +130,22 @@ export function App() {
           </button>
         </div>
       )}
+      {notice && (
+        <div className="toast-info" role="status">
+          <span>{notice}</span>
+          <button type="button" className="toast-close" onClick={clearNotice} aria-label="Dismiss notification">
+            ×
+          </button>
+        </div>
+      )}
       {!user ? (
         <AuthScreen />
       ) : state?.company ? (
         <Dashboard company={state.company} />
-      ) : state ? (
+      ) : state?.world ? (
         <CompanyCreation />
+      ) : state ? (
+        <Lobby />
       ) : (
         <div className="boot-screen">
           <div className="boot-mark">✦</div>
@@ -143,12 +189,12 @@ function AuthScreen() {
           one office can go.
         </p>
         <div className="auth-feature-list">
-          <span>✦ Persistent PostgreSQL saves</span>
-          <span>♬ 3 rival AI labels</span>
-          <span>◈ Shared awards season</span>
+          <span>✦ Multiplayer worlds with invite codes</span>
+          <span>♬ Rival AI labels and shared awards</span>
+          <span>◈ Live WebSocket updates</span>
         </div>
         <div className="version-stamp">
-          <span className="live-dot" /> v0.6 · Persistence &amp; Rival AI
+          <span className="live-dot" /> v0.7 · Multiplayer Worlds
         </div>
       </section>
 
@@ -242,9 +288,184 @@ function AuthScreen() {
   );
 }
 
+function Lobby() {
+  const {
+    user,
+    publicWorlds,
+    worldsLoading,
+    busy,
+    loadPublicWorlds,
+    createWorld,
+    joinWorld,
+    logout,
+  } = useGameStore();
+  const [worldName, setWorldName] = useState('');
+  const [isPublic, setIsPublic] = useState(true);
+  const [maxCompanies, setMaxCompanies] = useState<number>(BALANCE.worlds.defaultMaxCompanies);
+  const [fogOfWar, setFogOfWar] = useState(true);
+  const [inviteCode, setInviteCode] = useState('');
+
+  useEffect(() => {
+    void loadPublicWorlds();
+  }, [loadPublicWorlds]);
+
+  const create = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    void createWorld({ name: worldName, isPublic, maxCompanies, fogOfWar });
+  };
+
+  const join = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (busy || inviteCode.trim().length < 4) return;
+    void joinWorld(inviteCode.trim().toUpperCase());
+  };
+
+  return (
+    <div className="lobby-shell">
+      <header className="lobby-header">
+        <div className="brand-lockup">
+          <span className="brand-mark">✦</span>
+          <span>LABEL TYCOON</span>
+        </div>
+        <div className="lobby-user">
+          <span className="user-pill">{user?.displayName}{user?.isGuest ? ' · Guest' : ''}</span>
+          <button type="button" className="ghost-btn" onClick={() => void logout()}>Log out</button>
+        </div>
+      </header>
+
+      <main className="lobby-screen">
+        <section className="lobby-hero">
+          <div className="panel-kicker">MULTIPLAYER WORLDS</div>
+          <h1>Find your <em>circuit.</em></h1>
+          <p>
+            Every world is a persistent label ecosystem. Share an invite code, race rival AI
+            companies and meet at the same awards ceremonies — asynchronously.
+          </p>
+          <div className="lobby-features">
+            <span><strong>2–8</strong> companies per world</span>
+            <span><strong>1h</strong> shared tick cooldown</span>
+            <span><strong>Live</strong> award broadcasts</span>
+          </div>
+        </section>
+
+        <section className="lobby-grid">
+          <div className="panel lobby-create-panel">
+            <div className="panel-kicker">NEW WORLD</div>
+            <h2>Open a world</h2>
+            <p className="muted">You will create your company after the world is founded.</p>
+            <form onSubmit={create} className="lobby-form">
+              <label className="field">
+                <span>World name</span>
+                <input
+                  value={worldName}
+                  onChange={(event) => setWorldName(event.target.value)}
+                  placeholder="e.g. Neon Circuit"
+                  minLength={3}
+                  maxLength={40}
+                  required
+                />
+              </label>
+              <div className="two-col">
+                <label className="field">
+                  <span>Max companies</span>
+                  <select value={maxCompanies} onChange={(event) => setMaxCompanies(Number(event.target.value))}>
+                    {Array.from(
+                      { length: BALANCE.worlds.maxCompanies - BALANCE.worlds.minCompanies + 1 },
+                      (_, index) => BALANCE.worlds.minCompanies + index,
+                    ).map((count) => (
+                      <option key={count} value={count}>{count} companies</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Fog of war</span>
+                  <select value={fogOfWar ? 'on' : 'off'} onChange={(event) => setFogOfWar(event.target.value === 'on')}>
+                    <option value="on">On — hide rival details</option>
+                    <option value="off">Off — full intelligence</option>
+                  </select>
+                </label>
+              </div>
+              <label className="check-line">
+                <input type="checkbox" checked={isPublic} onChange={(event) => setIsPublic(event.target.checked)} />
+                <span>List this world in the public lobby</span>
+              </label>
+              <button type="submit" className="primary-btn big" disabled={busy !== null}>
+                {busy === 'world' ? 'Founding world…' : 'Create world'}
+              </button>
+            </form>
+          </div>
+
+          <div className="panel lobby-join-panel">
+            <div className="panel-kicker">INVITE</div>
+            <h2>Join a friend</h2>
+            <p className="muted">Enter the six-character invite code from another player.</p>
+            <form onSubmit={join} className="lobby-form">
+              <label className="field">
+                <span>Invite code</span>
+                <input
+                  value={inviteCode}
+                  onChange={(event) => setInviteCode(event.target.value.toUpperCase())}
+                  placeholder="DEMO24"
+                  maxLength={12}
+                  required
+                />
+              </label>
+              <button type="submit" className="secondary-btn big" disabled={busy !== null || inviteCode.trim().length < 4}>
+                {busy === 'world' ? 'Joining…' : 'Join world'}
+              </button>
+            </form>
+          </div>
+        </section>
+
+        <section className="panel public-lobby-panel">
+          <div className="panel-heading">
+            <div>
+              <div className="panel-kicker">PUBLIC LOBBY</div>
+              <h2>Open worlds</h2>
+            </div>
+            <div className="panel-heading-actions">
+              <span className="count-pill">{publicWorlds.length} listed</span>
+              <button type="button" className="small-btn" onClick={() => void loadPublicWorlds()}>
+                Refresh
+              </button>
+            </div>
+          </div>
+          {worldsLoading ? (
+            <p className="muted">Scanning the airwaves…</p>
+          ) : publicWorlds.length === 0 ? (
+            <p className="muted">No public worlds yet. Open the first one.</p>
+          ) : (
+            <div className="public-world-list">
+              {publicWorlds.map((world) => (
+                <article className="public-world-row" key={world.id}>
+                  <div className="world-orbit">◈</div>
+                  <div>
+                    <strong>{world.name}</strong>
+                    <span>Week {world.currentWeek} · {world.humanCount} player{world.humanCount === 1 ? '' : 's'} · {world.companyCount}/{world.maxCompanies} companies</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="small-btn"
+                    disabled={world.isFull || busy !== null}
+                    onClick={() => void joinWorld(world.id)}
+                  >
+                    {world.isFull ? 'Full' : 'Join'}
+                  </button>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      </main>
+    </div>
+  );
+}
+
 function CompanyCreation() {
   const createCompany = useGameStore((store) => store.createCompany);
   const busy = useGameStore((store) => store.busy);
+  const world = useGameStore((store) => store.state?.world);
   const [form, setForm] = useState<CompanyCreateInput>({
     name: '',
     emblem: EMBLEMS[0]!,
@@ -285,7 +506,7 @@ function CompanyCreation() {
           ))}
         </ol>
         <div className="version-stamp">
-          <span className="live-dot" /> v0.6 · Persistence &amp; Rival AI
+          <span className="live-dot" /> v0.7 · Multiplayer Worlds
         </div>
       </section>
 
@@ -293,6 +514,13 @@ function CompanyCreation() {
         <div className="panel-kicker">NEW COMPANY</div>
         <h2>Found your label</h2>
         <p className="muted">This identity is yours for the rest of the run. Choose carefully.</p>
+        {world && (
+          <div className="world-context">
+            <span>JOINING</span>
+            <strong>{world.name}</strong>
+            <small>{world.companyCount}/{world.maxCompanies} companies · invite {world.inviteCode}</small>
+          </div>
+        )}
 
         <form onSubmit={submit} className="creation-form">
           <label className="field">
@@ -488,7 +716,7 @@ function Dashboard({ company }: { company: CompanyView }) {
           >
             Awards
           </button>
-          <span className="view-tabs-note">v0.6 · Persistence &amp; Rival AI</span>
+          <span className="view-tabs-note">v0.7 · Multiplayer Worlds</span>
         </nav>
 
         {view === 'overview' && (
@@ -596,13 +824,13 @@ function Dashboard({ company }: { company: CompanyView }) {
 
             <section className="panel tip-panel">
               <div className="panel-kicker">NEXT UP</div>
-              <h3>Multiplayer worlds</h3>
-              <p>v0.7 adds invite-code lobbies, public worlds and live WebSocket events.</p>
+              <h3>Market trends</h3>
+              <p>v0.8 rotates dominant genres and concepts, with alignment bonuses and a balance pass.</p>
               <div className="roadmap-line">
-                <span className="done">Schedule</span>
                 <span className="done">Awards</span>
                 <span className="done">Rivals</span>
-                <span>Worlds</span>
+                <span className="done">Worlds</span>
+                <span>Markets</span>
               </div>
             </section>
           </aside>
@@ -681,6 +909,7 @@ function Dashboard({ company }: { company: CompanyView }) {
         </section>
 
         <RivalStandings company={company} />
+        <WorldPanel />
           </>
         )}
 
@@ -874,6 +1103,71 @@ function RivalStandings({ company }: { company: CompanyView }) {
             <span>{formatNumber(row.fandom)}</span>
           </div>
         ))}
+      </div>
+    </section>
+  );
+}
+
+function WorldPanel() {
+  const { state, busy, updateWorldFog, notify } = useGameStore();
+  const world = state?.world;
+  if (!world) return null;
+  const copyInvite = async () => {
+    try {
+      await navigator.clipboard.writeText(world.inviteCode);
+      notify(`Invite code ${world.inviteCode} copied.`);
+    } catch {
+      notify(`Invite code: ${world.inviteCode}`);
+    }
+  };
+  return (
+    <section className="panel world-panel">
+      <div className="panel-heading">
+        <div>
+          <div className="panel-kicker">MULTIPLAYER WORLD</div>
+          <h2>{world.name}</h2>
+        </div>
+        <span className="count-pill">
+          {world.isPublic ? 'Public' : 'Invite only'}
+        </span>
+      </div>
+      <div className="world-panel-grid">
+        <div className="world-invite">
+          <span>INVITE CODE</span>
+          <strong>{world.inviteCode}</strong>
+          <button type="button" className="small-btn" onClick={() => void copyInvite()}>
+            Copy
+          </button>
+        </div>
+        <div><span>Players</span><strong>{world.humanCount}</strong></div>
+        <div><span>Companies</span><strong>{world.companyCount}/{world.maxCompanies}</strong></div>
+        <div><span>World week</span><strong>{world.currentWeek}</strong></div>
+        <div>
+          <span>Fog of war</span>
+          <strong>{world.fogOfWar ? 'Enabled' : 'Disabled'}</strong>
+        </div>
+      </div>
+      <div className="world-panel-footer">
+        <p>
+          {world.humanCount > 1
+            ? 'Shared worlds advance once per real-time hour.'
+            : 'Solo worlds can advance freely; the hourly cooldown starts when another player joins.'}{' '}
+          {world.fogOfWar
+            ? 'Rival event details are hidden for everyone.'
+            : 'Rival releases and major events are visible to all players.'}
+        </p>
+        {world.isOwner ? (
+          <button
+            type="button"
+            className="ghost-btn"
+            disabled={busy !== null}
+            onClick={() => void updateWorldFog(!world.fogOfWar)}
+          >
+            {busy === 'settings' ? 'Saving…' : world.fogOfWar ? 'Disable fog of war' : 'Enable fog of war'}
+          </button>
+        ) : (
+          <span className="fine-print">Only the world owner controls fog of war.</span>
+        )}
       </div>
     </section>
   );

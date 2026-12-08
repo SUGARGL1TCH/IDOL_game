@@ -5,8 +5,15 @@
  */
 
 export const BALANCE = {
-  version: '0.6.0',
+  version: '0.7.0',
   currency: 'Cr',
+
+  worlds: {
+    minCompanies: 2,
+    maxCompanies: 8,
+    defaultMaxCompanies: 6,
+    defaultAiRivals: 3,
+  },
 
   company: {
     startingCash: {

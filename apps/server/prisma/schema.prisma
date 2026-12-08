@@ -26,6 +26,7 @@ model World {
   maxCompanies Int               @default(4)
   currentWeek  Int               @default(1)
   season       Int               @default(1)
+  fogOfWar     Boolean           @default(true)
   lastTickAt   DateTime?
   createdAt    DateTime          @default(now())
   createdById  String?

@@ -272,6 +272,31 @@ export interface WorldSummaryView {
   currentWeek: number;
   isPublic: boolean;
   maxCompanies: number;
+  fogOfWar: boolean;
+  companyCount: number;
+  humanCount: number;
+  isOwner: boolean;
+}
+
+export interface PublicWorldView {
+  id: string;
+  name: string;
+  currentWeek: number;
+  maxCompanies: number;
+  companyCount: number;
+  humanCount: number;
+  isFull: boolean;
+}
+
+export interface WorldCreateInput {
+  name: string;
+  isPublic: boolean;
+  maxCompanies: number;
+  fogOfWar: boolean;
+}
+
+export interface WorldSettingsInput {
+  fogOfWar: boolean;
 }
 
 export interface RivalCompanyView {

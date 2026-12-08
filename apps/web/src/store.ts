@@ -8,8 +8,10 @@ import type {
   GroupCreateInput,
   PerformanceVenue,
   Program,
+  PublicWorldView,
   ReleaseInput,
   ScheduleBookingInput,
+  WorldCreateInput,
 } from '@label/shared-types';
 import { apiRequest, ApiError, getToken, setToken } from './api';
 
@@ -20,12 +22,22 @@ interface GameStore {
   authBusy: boolean;
   busy: string | null;
   error: string | null;
+  notice: string | null;
+  publicWorlds: PublicWorldView[];
+  worldsLoading: boolean;
   init: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, displayName: string) => Promise<void>;
   continueAsGuest: (displayName?: string) => Promise<void>;
   logout: () => Promise<void>;
   load: () => Promise<void>;
+  refresh: () => Promise<void>;
+  notify: (message: string) => void;
+  clearNotice: () => void;
+  loadPublicWorlds: () => Promise<void>;
+  createWorld: (input: WorldCreateInput) => Promise<void>;
+  joinWorld: (inviteCode: string) => Promise<void>;
+  updateWorldFog: (fogOfWar: boolean) => Promise<void>;
   createCompany: (input: CompanyCreateInput) => Promise<void>;
   hire: () => Promise<void>;
   train: (memberId: string, program: Program) => Promise<void>;
@@ -71,6 +83,9 @@ export const useGameStore = create<GameStore>((set) => ({
   authBusy: false,
   busy: null,
   error: null,
+  notice: null,
+  publicWorlds: [],
+  worldsLoading: false,
 
   init: async () => {
     set({ loading: true });
@@ -154,6 +169,65 @@ export const useGameStore = create<GameStore>((set) => ({
       set({ loading: false, error: errorMessage(error) });
     }
   },
+
+  refresh: async () => {
+    try {
+      const state = await apiRequest<GameStateView>('/api/state');
+      set({ state });
+    } catch (error) {
+      set({ error: errorMessage(error) });
+    }
+  },
+
+  notify: (message) => set({ notice: message }),
+  clearNotice: () => set({ notice: null }),
+
+  loadPublicWorlds: async () => {
+    set({ worldsLoading: true });
+    try {
+      const result = await apiRequest<{ worlds: PublicWorldView[] }>('/api/worlds/public');
+      set({ publicWorlds: result.worlds, worldsLoading: false });
+    } catch (error) {
+      set({ worldsLoading: false, error: errorMessage(error) });
+    }
+  },
+
+  createWorld: (input) =>
+    run(
+      set,
+      () =>
+        apiRequest<GameStateView>('/api/worlds/create', {
+          method: 'POST',
+          body: JSON.stringify(input),
+        }),
+      'world',
+    ),
+
+  joinWorld: (identifier) =>
+    run(
+      set,
+      () =>
+        apiRequest<GameStateView>('/api/worlds/join', {
+          method: 'POST',
+          body: JSON.stringify(
+            /^[A-Z0-9]{4,12}$/.test(identifier)
+              ? { inviteCode: identifier }
+              : { worldId: identifier },
+          ),
+        }),
+      'world',
+    ),
+
+  updateWorldFog: (fogOfWar) =>
+    run(
+      set,
+      () =>
+        apiRequest<GameStateView>('/api/worlds/settings', {
+          method: 'PATCH',
+          body: JSON.stringify({ fogOfWar }),
+        }),
+      'settings',
+    ),
 
   createCompany: (input) =>
     run(

@@ -2,6 +2,37 @@
 
 All notable changes to Label Tycoon are documented here. Each playable release is tagged.
 
+## [v0.7] — 2026-12-08 — “Multiplayer Worlds”
+
+### Added
+- World lobby:
+  - create public/private worlds for 2–8 companies with configurable fog of war
+  - join by invite code or public lobby listing
+  - world capacity checks and per-world memberships
+  - world creation includes 1–3 rival AI labels depending on capacity
+- World panel with invite code copy, player/company counts, fog status and owner toggle.
+- Shared weekly tick:
+  - any player can advance the world once per real-time hour when 2+ humans are present
+  - single-player worlds bypass the cooldown
+  - Redis tick lock prevents concurrent advances
+- Redis JWT sessions:
+  - login/register/guest create a session keyed by JWT `jti`
+  - logout revokes the session immediately
+  - auth middleware validates both JWT and Redis session
+- Socket.IO realtime layer:
+  - authenticated WebSocket connections joined to `world:<id>` rooms
+  - Redis pub/sub adapter for horizontal scaling
+  - broadcasts `world:tick`, `award:nominations`, `award:results`, `rival:event`
+  - fog-of-war masking for rival major events
+- Client socket integration with live state refresh and notification toasts.
+- Shared tick cooldown errors with next-tick details.
+- Seed world is public and fog-off for easy demoing.
+
+### Changed
+- `GameStateView` now includes world metadata and is used for lobby/company-creation routing.
+- Auth tokens now include a Redis-backed session id.
+- Version stamps move to v0.7.
+
 ## [v0.6] — 2026-12-08 — “Persistence & Rival AI”
 
 ### Added

@@ -1,6 +1,6 @@
 import './env';
 
-export const SERVER_VERSION = '0.6.0';
+export const SERVER_VERSION = '0.7.0';
 
 export const config = {
   port: Number(process.env.PORT ?? 3001),
@@ -10,4 +10,8 @@ export const config = {
   jwtSecret: process.env.JWT_SECRET ?? 'label-tycoon-local-development-secret',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '7d',
   bcryptRounds: 10,
+  redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6379',
+  sessionTtlSeconds: 7 * 24 * 60 * 60,
+  tickCooldownMs: Number(process.env.TICK_COOLDOWN_MS ?? 60 * 60 * 1000),
+  wsPath: process.env.WS_PATH ?? '/socket.io',
 };

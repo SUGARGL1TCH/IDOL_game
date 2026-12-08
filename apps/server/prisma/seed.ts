@@ -68,6 +68,7 @@ async function main() {
           inviteCode: DEMO_INVITE,
           isPublic: true,
           maxCompanies: 8,
+          fogOfWar: false,
           currentWeek: DEMO_WEEK,
           season: 1,
           createdById: user.id,
@@ -225,7 +226,7 @@ async function main() {
         ],
       });
 
-      await createRivalCompanies(tx, world.id, world.id, DEMO_WEEK);
+      await createRivalCompanies(tx, world.id, world.id, DEMO_WEEK, 3);
 
       await tx.eventLog.createMany({
         data: [

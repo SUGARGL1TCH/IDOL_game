@@ -4,9 +4,9 @@ A browser-based entertainment-company management game. Build a label, sign talen
 train artists and — as the version roadmap unlocks — form groups, release music,
 promote, perform and win awards.
 
-**Current release: v0.6 — “Persistence & Rival AI”**
+**Current release: v0.7 — “Multiplayer Worlds”**
 
-## What works in v0.6
+## What works in v0.7
 
 - React + TypeScript + Vite company creation flow
   - name, emblem preset, focus, genre, archetype, difficulty
@@ -51,14 +51,25 @@ promote, perform and win awards.
 - Three seeded rival AI labels per new world
   - weekly income, promotion, release cadence and award eligibility
   - rivals appear in awards nominations/results and the label standings panel
-- Advancing the week now resolves the player and all rivals, then runs shared awards
+- Multiplayer worlds:
+  - create public/private worlds for 2–8 companies, each with 1–3 AI rivals
+  - join by six-character invite code or from the public lobby
+  - world settings: fog of war, visibility, invite code
+  - shared weekly tick with a one-hour cooldown once 2+ humans are present;
+    single-player worlds advance freely
+- Redis-backed sessions and pub/sub:
+  - JWT sessions are persisted/revoked in Redis
+  - Socket.IO + Redis adapter broadcasts tick, nominations, results and rival events
+  - fog of war masks rival event details in both the Event Log and live broadcasts
+- Lobby, World panel, invite copying and live-update notifications in the UI
+- Advancing the week resolves the player and all rivals, then runs shared awards
 - Event Log showing the last 20 resolved world events
 - All economy numbers live in `packages/game-core/src/balance.config.ts`
 - Vitest tests for game-core, Jest tests for backend auth helpers
 
-## Run v0.6 locally
+## Run v0.7 locally
 
-Requirements: Node.js 20+, npm 10+ and PostgreSQL 14+.
+Requirements: Node.js 20+, npm 10+, PostgreSQL 14+ and Redis 5+.
 
 ```bash
 # 1. Configure
@@ -73,7 +84,9 @@ npm run db:generate
 npm run db:push
 npm run db:seed
 
-# 4. Run
+# 4. Ensure Redis is running (redis-server, Docker, etc.)
+
+# 5. Run
 npm run dev
 ```
 
@@ -82,8 +95,8 @@ npm run dev
 - Demo login: `demo@labeltycoon.dev` / `demo1234`
 - Demo world invite code: `DEMO24`
 
-The Vite dev server proxies `/api` to the Fastify server. Guest saves also persist
-in PostgreSQL.
+The Vite dev server proxies `/api` and `/socket.io` to the Fastify server. Guest saves
+persist in PostgreSQL; Redis stores sessions and distributes realtime events.
 
 ## Verify
 
@@ -96,21 +109,22 @@ npm run build
 ## Monorepo
 
 ```
-apps/web             React + Vite client
-apps/server          Fastify API, JWT auth, Prisma/PostgreSQL
+apps/web             React + Vite client, Socket.IO client
+apps/server          Fastify API, JWT auth, Prisma/PostgreSQL, Redis, Socket.IO
 packages/game-core   Pure game formulas + balance config + Vitest tests
 packages/shared-types  Serialisable client/server contracts
 ```
 
-## Playtest checklist (v0.6)
+## Playtest checklist (v0.7)
 
-1. Log in with the demo account and note the week/cash.
-2. Log out, reload, and log back in — the same company and rivals return.
-3. Inspect the Label standings panel; three AI rivals should be listed.
-4. Advance a few weeks and watch rival releases appear in the Event Log.
-5. Reach week 11/12 to see rival labels among the award nominees and winners.
-6. Create a guest account and company; refresh to confirm persistence.
-7. Restart the label and confirm only your company resets, while rivals stay.
+1. Log in (or continue as guest) and land in the world lobby.
+2. Create a public world, then found a company.
+3. Copy the invite code from the World panel.
+4. Open a second browser profile/tab, join with the code, and found a second company.
+5. Advance once from one player; the other player should see the world tick live.
+6. Try advancing again within the hour and confirm the shared cooldown message.
+7. Toggle fog of war as the owner and confirm rival event details hide/reveal.
+8. Reach an award window and confirm nominations/results broadcast to both tabs.
 
 ## Roadmap
 

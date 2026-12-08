@@ -9,10 +9,13 @@ import type {
   GroupCreateInput,
   PerformanceVenue,
   Program,
+  PublicWorldView,
   ReleaseInput,
   ScheduleBookingInput,
   ScheduleEventView,
   Stats,
+  WorldCreateInput,
+  WorldSettingsInput,
 } from '@label/shared-types';
 import {
   BALANCE,
@@ -52,8 +55,14 @@ import {
   type AwardCompanyInput,
   type AwardReward,
 } from '@label/game-core';
+import { config, SERVER_VERSION } from '../config';
 import { prisma } from '../db';
 import { GameError } from '../errors';
+import {
+  acquireWorldTickLock,
+  releaseWorldTickLock,
+} from '../redis';
+import { broadcastTick } from '../realtime';
 import {
   companyInclude,
   rivalInclude,
@@ -80,6 +89,8 @@ interface Context {
       currentWeek: number;
       isPublic: boolean;
       maxCompanies: number;
+      fogOfWar: boolean;
+      lastTickAt: Date | null;
     };
   };
   company: FullCompany;
@@ -102,7 +113,7 @@ export class GameService {
         awards: [],
         upkeep: 0,
         gameOver: false,
-        serverVersion: '0.6.0',
+        serverVersion: SERVER_VERSION,
       };
     }
 
@@ -132,17 +143,143 @@ export class GameService {
       ? BALANCE.company.facilityCostPerWeek +
         company.members.reduce((total, member) => total + member.salary, 0)
       : 0;
+    const [companyCount, humanCount] = await Promise.all([
+      prisma.company.count({ where: { worldId: membership.worldId } }),
+      prisma.worldMembership.count({ where: { worldId: membership.worldId } }),
+    ]);
+
+    const visibleLogs = logs.map((log) => {
+      if (membership.world.fogOfWar && log.kind === 'rival' && log.companyId !== company?.id) {
+        return {
+          ...log,
+          message: 'A rival label made a major move this week.',
+        };
+      }
+      return log;
+    });
 
     return {
       company: company ? toCompanyView(company) : null,
-      world: toWorldSummary(membership.world),
+      world: toWorldSummary(
+        membership.world,
+        companyCount,
+        humanCount,
+        membership.role === 'owner',
+      ),
       rivals: rivals.map(toRivalView),
-      eventLog: logs.map(toEventLogEntry),
+      eventLog: visibleLogs.map(toEventLogEntry),
       awards: awards.map(toAwardShowView),
       upkeep,
       gameOver: Boolean(company && company.bankruptWeeks >= BALANCE.company.bankruptcyWeeks),
-      serverVersion: '0.6.0',
+      serverVersion: SERVER_VERSION,
     };
+  }
+
+  async createWorld(userId: string, input: WorldCreateInput): Promise<GameStateView> {
+    const existing = await prisma.worldMembership.findFirst({ where: { userId } });
+    if (existing) {
+      throw new GameError('ALREADY_IN_WORLD', 'You already belong to a world.', 409);
+    }
+    if (input.maxCompanies < 2 || input.maxCompanies > 8) {
+      throw new GameError('INVALID_WORLD_SIZE', 'A world supports 2–8 companies.');
+    }
+    const name = input.name.trim();
+    if (name.length < 3 || name.length > 40) {
+      throw new GameError('INVALID_WORLD_NAME', 'World name must be 3–40 characters.');
+    }
+
+    await prisma.$transaction(
+      async (tx) => {
+        let inviteCode = generateInviteCode();
+        for (let attempt = 0; attempt < 10; attempt += 1) {
+          const clash = await tx.world.findUnique({ where: { inviteCode } });
+          if (!clash) break;
+          inviteCode = generateInviteCode();
+        }
+        const world = await tx.world.create({
+          data: {
+            name,
+            inviteCode,
+            isPublic: input.isPublic,
+            maxCompanies: input.maxCompanies,
+            fogOfWar: input.fogOfWar,
+            currentWeek: 1,
+            createdById: userId,
+          },
+        });
+        await tx.worldMembership.create({
+          data: { worldId: world.id, userId, role: 'owner' },
+        });
+        const aiCount = Math.min(3, Math.max(0, input.maxCompanies - 1));
+        await createRivalCompanies(tx, world.id, world.id, 1, aiCount);
+        await tx.eventLog.create({
+          data: {
+            worldId: world.id,
+            week: 1,
+            kind: 'world',
+            message: `${world.name} opened its doors with invite code ${inviteCode}.`,
+            isPublic: true,
+          },
+        });
+      },
+      { timeout: 20_000 },
+    );
+
+    return this.getState(userId);
+  }
+
+  async joinWorld(userId: string, identifier: string): Promise<GameStateView> {
+    const existing = await prisma.worldMembership.findFirst({ where: { userId } });
+    if (existing) {
+      throw new GameError('ALREADY_IN_WORLD', 'You already belong to a world.', 409);
+    }
+    const world = await prisma.world.findFirst({
+      where: {
+        OR: [{ inviteCode: identifier.trim().toUpperCase() }, { id: identifier }],
+      },
+    });
+    if (!world) throw new GameError('WORLD_NOT_FOUND', 'No world matches that invite code.', 404);
+    const count = await prisma.company.count({ where: { worldId: world.id } });
+    if (count >= world.maxCompanies) {
+      throw new GameError('WORLD_FULL', 'That world is full.', 409);
+    }
+    await prisma.worldMembership.create({
+      data: { worldId: world.id, userId, role: 'player' },
+    });
+    return this.getState(userId);
+  }
+
+  async publicWorlds(): Promise<PublicWorldView[]> {
+    const worlds = await prisma.world.findMany({
+      where: { isPublic: true },
+      include: {
+        _count: { select: { companies: true, players: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 30,
+    });
+    return worlds.map((world) => ({
+      id: world.id,
+      name: world.name,
+      currentWeek: world.currentWeek,
+      maxCompanies: world.maxCompanies,
+      companyCount: world._count.companies,
+      humanCount: world._count.players,
+      isFull: world._count.companies >= world.maxCompanies,
+    }));
+  }
+
+  async updateWorldSettings(userId: string, input: WorldSettingsInput): Promise<GameStateView> {
+    const membership = await prisma.worldMembership.findFirst({ where: { userId } });
+    if (!membership) throw new GameError('NO_WORLD', 'Join a world first.', 404);
+    if (membership.role !== 'owner') {
+      throw new GameError('FORBIDDEN', 'Only the world owner can change settings.', 403);
+    }
+    await prisma.world.update({
+      where: { id: membership.worldId },
+      data: { fogOfWar: input.fogOfWar },
+    });
+    return this.getState(userId);
   }
 
   async createCompany(userId: string, input: CompanyCreateInput): Promise<GameStateView> {
@@ -157,6 +294,12 @@ export class GameService {
       where: { userId },
       include: { world: true },
     });
+    if (existingMembership) {
+      const count = await prisma.company.count({ where: { worldId: existingMembership.worldId } });
+      if (count >= existingMembership.world.maxCompanies) {
+        throw new GameError('WORLD_FULL', 'This world has no company slots left.', 409);
+      }
+    }
 
     await prisma.$transaction(
       async (tx) => {
@@ -831,15 +974,38 @@ export class GameService {
   }
 
   async advance(userId: string): Promise<GameStateView> {
-    await prisma.$transaction(
+    const membership = await prisma.worldMembership.findFirst({ where: { userId } });
+    if (!membership) throw new GameError('NO_COMPANY', 'Create a company first.', 404);
+    const worldId = membership.worldId;
+    const hasLock = await acquireWorldTickLock(worldId);
+    if (!hasLock) {
+      throw new GameError('TICK_IN_PROGRESS', 'Another player is already advancing this world.', 409);
+    }
+    let tickedWeek = 0;
+
+    try {
+      await prisma.$transaction(
       async (tx) => {
         const context = await this.loadContext(tx, userId);
         if (!context) throw new GameError('NO_COMPANY', 'Create a company first.', 404);
         const company = context.company;
         this.assertPlayable(company);
-        const worldId = context.membership.worldId;
+        const connectedPlayers = await tx.worldMembership.count({ where: { worldId } });
+        const lastTickAt = context.membership.world.lastTickAt;
+        if (connectedPlayers > 1 && lastTickAt) {
+          const elapsed = Date.now() - lastTickAt.getTime();
+          if (elapsed < config.tickCooldownMs) {
+            throw new GameError(
+              'TICK_COOLDOWN',
+              `This shared world can advance once per hour. Next tick in ${Math.ceil((config.tickCooldownMs - elapsed) / 60_000)} minute(s).`,
+              429,
+              { nextTickAt: new Date(lastTickAt.getTime() + config.tickCooldownMs).toISOString() },
+            );
+          }
+        }
         const currentWeek = context.membership.world.currentWeek;
         const newWeek = currentWeek + 1;
+        tickedWeek = newWeek;
 
         await this.resolvePlayerScheduleEvents(tx, company, currentWeek);
         await this.resolvePlayerReleases(tx, company, currentWeek);
@@ -931,9 +1097,34 @@ export class GameService {
         });
       },
       { timeout: 30_000 },
-    );
+      );
+    } finally {
+      await releaseWorldTickLock(worldId);
+    }
 
-    return this.getState(userId);
+    const state = await this.getState(userId);
+    const world = await prisma.world.findUnique({ where: { id: worldId } });
+    const resultShow = state.awards.find(
+      (show) => show.week === tickedWeek && show.status === 'COMPLETED',
+    );
+    const nominationShow = state.awards.find(
+      (show) => show.week === tickedWeek + 1 && show.status === 'NOMINATED',
+    );
+    const rivalLogs = await prisma.eventLog.findMany({
+      where: { worldId, week: tickedWeek, kind: 'rival' },
+      orderBy: { createdAt: 'asc' },
+      take: 5,
+    });
+    broadcastTick({
+      worldId,
+      week: tickedWeek,
+      actorUserId: userId,
+      nominations: nominationShow ?? null,
+      results: resultShow ?? null,
+      rivalEvents: rivalLogs.map((entry) => entry.message),
+      fogOfWar: world?.fogOfWar ?? true,
+    });
+    return state;
   }
 
   private async resolvePlayerScheduleEvents(

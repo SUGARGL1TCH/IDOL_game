@@ -191,14 +191,20 @@ export function toEventLogEntry(log: {
   };
 }
 
-export function toWorldSummary(world: {
-  id: string;
-  name: string;
-  inviteCode: string;
-  currentWeek: number;
-  isPublic: boolean;
-  maxCompanies: number;
-}): WorldSummaryView {
+export function toWorldSummary(
+  world: {
+    id: string;
+    name: string;
+    inviteCode: string;
+    currentWeek: number;
+    isPublic: boolean;
+    maxCompanies: number;
+    fogOfWar: boolean;
+  },
+  companyCount: number,
+  humanCount: number,
+  isOwner: boolean,
+): WorldSummaryView {
   return {
     id: world.id,
     name: world.name,
@@ -206,5 +212,9 @@ export function toWorldSummary(world: {
     currentWeek: world.currentWeek,
     isPublic: world.isPublic,
     maxCompanies: world.maxCompanies,
+    fogOfWar: world.fogOfWar,
+    companyCount,
+    humanCount,
+    isOwner,
   };
 }

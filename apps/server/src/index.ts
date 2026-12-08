@@ -1,6 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import jwt from '@fastify/jwt';
+import { Server as SocketServer } from 'socket.io';
+import { createAdapter } from '@socket.io/redis-adapter';
 import { Prisma } from '@prisma/client';
 import { ZodError, z } from 'zod';
 import {
@@ -26,6 +29,15 @@ import {
 } from './auth';
 import { GameError } from './errors';
 import { gameService } from './services/game-service';
+import {
+  connectRedis,
+  createSession,
+  deleteSession,
+  getSession,
+  redisPub,
+  redisSub,
+} from './redis';
+import { setRealtimeServer } from './realtime';
 
 const companyInput = z.object({
   name: z.string(),
@@ -97,6 +109,26 @@ const guestInput = z.object({
   displayName: z.string().min(2).max(32).optional(),
 });
 
+const worldCreateInput = z.object({
+  name: z.string().min(3).max(40),
+  isPublic: z.boolean(),
+  maxCompanies: z.number().int().min(2).max(8),
+  fogOfWar: z.boolean(),
+});
+
+const worldJoinInput = z
+  .object({
+    inviteCode: z.string().min(4).max(12).optional(),
+    worldId: z.string().min(1).optional(),
+  })
+  .refine((value) => Boolean(value.inviteCode || value.worldId), {
+    message: 'An invite code or world id is required.',
+  });
+
+const worldSettingsInput = z.object({
+  fogOfWar: z.boolean(),
+});
+
 export function buildServer() {
   const app = Fastify({ logger: true });
 
@@ -109,6 +141,44 @@ export function buildServer() {
     secret: config.jwtSecret,
     sign: { expiresIn: config.jwtExpiresIn },
   });
+
+  const allowedOrigins = config.corsOrigin.split(',').map((origin) => origin.trim());
+  const io = new SocketServer(app.server, {
+    path: config.wsPath,
+    cors: { origin: allowedOrigins, credentials: true },
+    serveClient: false,
+  });
+  io.adapter(createAdapter(redisPub, redisSub));
+  io.use(async (socket, next) => {
+    try {
+      const token = socket.handshake.auth?.token ?? socket.handshake.query?.token;
+      if (typeof token !== 'string') throw new Error('Missing token');
+      const payload = app.jwt.verify<{ sub: string; guest: boolean; jti: string }>(token);
+      const sessionUser = await getSession(payload.jti);
+      if (!sessionUser || sessionUser !== payload.sub) throw new Error('Expired session');
+      const membership = await prisma.worldMembership.findFirst({ where: { userId: payload.sub } });
+      if (!membership) throw new Error('Join a world first');
+      socket.data.worldId = membership.worldId;
+      socket.data.userId = payload.sub;
+      next();
+    } catch {
+      next(new Error('Unauthorized'));
+    }
+  });
+  io.on('connection', (socket) => {
+    socket.join(`world:${socket.data.worldId as string}`);
+    socket.emit('world:connected', { worldId: socket.data.worldId });
+  });
+  setRealtimeServer(io);
+  app.addHook('onClose', async () => {
+    await io.close();
+  });
+
+  const issueToken = async (user: { id: string; isGuest: boolean }): Promise<string> => {
+    const jti = randomUUID();
+    await createSession(user.id, jti);
+    return app.jwt.sign({ sub: user.id, guest: user.isGuest, jti });
+  };
 
   app.get('/api/health', async () => ({
     ok: true,
@@ -130,7 +200,7 @@ export function buildServer() {
         isGuest: false,
       },
     });
-    const token = app.jwt.sign({ sub: user.id, guest: false });
+    const token = await issueToken(user);
     return { token, user: toAuthUser(user) };
   });
 
@@ -140,7 +210,7 @@ export function buildServer() {
     if (!user || !user.passwordHash || !(await verifyPassword(input.password, user.passwordHash))) {
       throw new GameError('INVALID_CREDENTIALS', 'Email or password is incorrect.', 401);
     }
-    const token = app.jwt.sign({ sub: user.id, guest: user.isGuest });
+    const token = await issueToken(user);
     return { token, user: toAuthUser(user) };
   });
 
@@ -152,7 +222,7 @@ export function buildServer() {
         isGuest: true,
       },
     });
-    const token = app.jwt.sign({ sub: user.id, guest: true });
+    const token = await issueToken(user);
     return { token, user: toAuthUser(user) };
   });
 
@@ -162,11 +232,33 @@ export function buildServer() {
     return { user: toAuthUser(user) };
   });
 
-  app.post('/api/auth/logout', async () => ({ ok: true }));
+  app.post('/api/auth/logout', { preHandler: requireAuth }, async (request) => {
+    await deleteSession(request.user.jti);
+    return { ok: true };
+  });
 
   app.get('/api/state', { preHandler: requireAuth }, async (request) =>
     gameService.getState(currentUserId(request)),
   );
+
+  app.get('/api/worlds/public', { preHandler: requireAuth }, async () => ({
+    worlds: await gameService.publicWorlds(),
+  }));
+
+  app.post('/api/worlds/create', { preHandler: requireAuth }, async (request) => {
+    const input = worldCreateInput.parse(request.body);
+    return gameService.createWorld(currentUserId(request), input);
+  });
+
+  app.post('/api/worlds/join', { preHandler: requireAuth }, async (request) => {
+    const input = worldJoinInput.parse(request.body);
+    return gameService.joinWorld(currentUserId(request), input.worldId ?? input.inviteCode!);
+  });
+
+  app.patch('/api/worlds/settings', { preHandler: requireAuth }, async (request) => {
+    const input = worldSettingsInput.parse(request.body);
+    return gameService.updateWorldSettings(currentUserId(request), input);
+  });
 
   app.post('/api/company', { preHandler: requireAuth }, async (request) => {
     const input = companyInput.parse(request.body);
@@ -283,6 +375,7 @@ export function buildServer() {
 }
 
 async function main() {
+  await connectRedis();
   const app = buildServer();
   try {
     await app.listen({ port: config.port, host: config.host });
