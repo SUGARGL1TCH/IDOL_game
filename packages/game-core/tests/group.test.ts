@@ -15,6 +15,7 @@ const roster: MemberView[] = [
     salary: 500,
     groupId: null,
     lastTrainedWeek: 0,
+    outfitId: 'BASIC',
   },
   {
     id: 'b',
@@ -28,6 +29,7 @@ const roster: MemberView[] = [
     salary: 500,
     groupId: null,
     lastTrainedWeek: 0,
+    outfitId: 'BASIC',
   },
 ];
 

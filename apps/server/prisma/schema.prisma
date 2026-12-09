@@ -94,10 +94,22 @@ model Company {
   releases       Release[]
   scheduleEvents ScheduleEvent[]
   brandDeals     BrandDeal[]
+  ownedOutfits   CompanyOutfit[]
   eventLogs      EventLog[]
 
   @@unique([worldId, name])
   @@index([worldId])
+}
+
+model CompanyOutfit {
+  id        String   @id @default(cuid())
+  companyId String
+  outfitId  String
+  createdAt DateTime @default(now())
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, outfitId])
+  @@index([companyId])
 }
 
 model Member {
@@ -116,6 +128,7 @@ model Member {
   salary           Int
   groupId          String?
   lastTrainedWeek  Int      @default(0)
+  outfitId         String   @default("BASIC")
   talentKey        String?
   createdAt        DateTime @default(now())
   company          Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)

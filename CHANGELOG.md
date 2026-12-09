@@ -2,6 +2,25 @@
 
 All notable changes to Label Tycoon are documented here. Each playable release is tagged.
 
+## [v1.1] — 2026-12-09 — “Idol Styling”
+
+### Added
+- Wardrobe / Style Lounge for every idol.
+- Ten original SVG chibi outfits rendered without external image assets:
+  Studio Basics (free), Academy Plaid, Neon Circuit, Blue Valentine, Campus Crush,
+  Noir Riot, Pastel Signal, Denim Daze, Tomboy Rebel and Ice Bloom.
+- Company-wide outfit unlocks for **7,000 Cr**, then free outfit switching across idols.
+- `POST /api/style` with server-side validation, cash deduction, unlock persistence and logs.
+- `Member.outfitId` and `CompanyOutfit` persistence with a dedicated SQLite migration.
+- Styled mini-avatars on roster cards and full-size previews in the wardrobe.
+- Outfit chips, unlock status, owned/equipped states and insufficient-cash feedback.
+- Core catalog helpers and tests (`outfitPrice`, `isOutfitId`, starter ownership).
+- SQLite migration verified against the existing database.
+
+### Changed
+- Outfit prices and catalog live in `balance.config.ts`; no economy values in UI.
+- Version stamps move to v1.1.
+
 ## [v1.0.1] — 2026-12-09 — “SQLite Local Build”
 
 ### Changed

@@ -7,12 +7,14 @@ import type {
   EventLogEntry,
   GroupView,
   MemberView,
+  OutfitId,
   ReleaseView,
   RivalCompanyView,
   ScheduleEventView,
   SubUnit,
   WorldSummaryView,
 } from '@label/shared-types';
+import { ownedOutfitsWithStarter } from '@label/game-core';
 
 export const companyInclude = {
   members: true,
@@ -20,6 +22,7 @@ export const companyInclude = {
   releases: true,
   scheduleEvents: true,
   brandDeals: true,
+  ownedOutfits: true,
 } satisfies Prisma.CompanyInclude;
 
 export type FullCompany = Prisma.CompanyGetPayload<{ include: typeof companyInclude }>;
@@ -60,6 +63,7 @@ export function toMemberView(member: FullCompany['members'][number]): MemberView
     salary: member.salary,
     groupId: member.groupId,
     lastTrainedWeek: member.lastTrainedWeek,
+    outfitId: member.outfitId as OutfitId,
   };
 }
 
@@ -150,6 +154,7 @@ export function toCompanyView(company: FullCompany): CompanyView {
       .sort((a, b) => b.releaseWeek - a.releaseWeek),
     scheduleEvents: company.scheduleEvents.map(toScheduleEventView),
     brandDeals: company.brandDeals.map(toBrandDealView),
+    ownedOutfitIds: ownedOutfitsWithStarter(company.ownedOutfits.map((outfit) => outfit.outfitId)),
   };
 }
 

@@ -6,12 +6,14 @@ import {
   DIFFICULTY_LABELS,
   FOCUS_LABELS,
   GENRE_LABELS,
+  OUTFIT_CATALOG,
   PRODUCER_TIERS,
   RELEASE_TYPE_LABELS,
   SCHEDULE_TYPE_LABELS,
   TRAINING_LABELS,
   VENUE_LABELS,
   awardSeasonForWeek,
+  getOutfitDefinition,
   getProducerTier,
   getReleaseTypeConfig,
   getTrainingQuote,
@@ -45,6 +47,7 @@ import {
   type Genre,
   type GroupView,
   type MemberView,
+  type OutfitId,
   type PerformanceVenue,
   type Program,
   type CompanyView,
@@ -57,6 +60,7 @@ import {
 import { useGameStore } from './store';
 import { connectSocket, disconnectSocket, type RealtimeEvent } from './socket';
 import { SceneCanvas } from './components/SceneCanvas';
+import { OutfitAvatar } from './components/OutfitAvatar';
 import { trackEvent } from './analytics';
 import {
   isSoundEnabled,
@@ -219,7 +223,7 @@ function AuthScreen() {
           <span>◈ Live WebSocket updates</span>
         </div>
         <div className="version-stamp">
-          <span className="live-dot" /> v1.0.1 · SQLite Local Build
+          <span className="live-dot" /> v1.1 · Idol Styling
         </div>
       </section>
 
@@ -531,7 +535,7 @@ function CompanyCreation() {
           ))}
         </ol>
         <div className="version-stamp">
-          <span className="live-dot" /> v1.0.1 · SQLite Local Build
+          <span className="live-dot" /> v1.1 · Idol Styling
         </div>
       </section>
 
@@ -653,9 +657,21 @@ function CompanyCreation() {
 }
 
 function Dashboard({ company }: { company: CompanyView }) {
-  const { state, user, busy, hire, train, createGroup, produceRelease, advance, reset, logout } =
-    useGameStore();
+  const {
+    state,
+    user,
+    busy,
+    hire,
+    train,
+    styleMember,
+    createGroup,
+    produceRelease,
+    advance,
+    reset,
+    logout,
+  } = useGameStore();
   const [trainingMember, setTrainingMember] = useState<MemberView | null>(null);
+  const [stylingMember, setStylingMember] = useState<MemberView | null>(null);
   const [showGroupForm, setShowGroupForm] = useState(false);
   const [studioGroup, setStudioGroup] = useState<GroupView | null>(null);
   const [view, setView] = useState<'overview' | 'promotion' | 'schedule' | 'awards'>('overview');
@@ -760,7 +776,7 @@ function Dashboard({ company }: { company: CompanyView }) {
           >
             Awards
           </button>
-          <span className="view-tabs-note">v1.0.1 · SQLite Local Build</span>
+          <span className="view-tabs-note">v1.1 · Idol Styling</span>
         </nav>
 
         <SceneCanvas scene={scene} />
@@ -838,6 +854,7 @@ function Dashboard({ company }: { company: CompanyView }) {
                     week={company.week}
                     busy={busy === `train:${member.id}`}
                     onTrain={() => setTrainingMember(member)}
+                    onStyle={() => setStylingMember(member)}
                   />
                 ))}
               </div>
@@ -871,7 +888,7 @@ function Dashboard({ company }: { company: CompanyView }) {
             </section>
 
             <section className="panel tip-panel">
-              <div className="panel-kicker">V1.0.1 SHIPPED</div>
+              <div className="panel-kicker">V1.1 SHIPPED</div>
               <h3>The full label loop</h3>
               <p>Hire, train, form, compose, promote, perform, tour the calendar and chase awards.</p>
               <div className="roadmap-line">
@@ -979,6 +996,19 @@ function Dashboard({ company }: { company: CompanyView }) {
         />
       )}
 
+      {stylingMember && (
+        <WardrobeModal
+          member={stylingMember}
+          company={company}
+          onClose={() => setStylingMember(null)}
+          onStyle={async (outfitId) => {
+            await styleMember(stylingMember.id, outfitId);
+            setStylingMember(null);
+          }}
+          busy={busy === `style:${stylingMember.id}`}
+        />
+      )}
+
       {showGroupForm && (
         <GroupFormModal
           company={company}
@@ -1066,18 +1096,21 @@ function MemberCard({
   week,
   busy,
   onTrain,
+  onStyle,
 }: {
   member: MemberView;
   week: number;
   busy: boolean;
   onTrain: () => void;
+  onStyle: () => void;
 }) {
   const overall = overallRating(member.stats);
   const alreadyTrained = member.lastTrainedWeek >= week;
+  const outfit = getOutfitDefinition(member.outfitId);
   return (
     <article className="member-card">
       <div className="member-identity">
-        <div className="avatar">{member.name.charAt(0)}</div>
+        <OutfitAvatar member={member} size="sm" />
         <div>
           <h3>{member.name}</h3>
           <div className="trait-row">
@@ -1086,6 +1119,7 @@ function MemberCard({
             ) : (
               <span className="trait quiet">No standout trait</span>
             )}
+            <span className="trait outfit-chip">{outfit.name}</span>
           </div>
         </div>
         <div className="overall-badge"><span>OVR</span>{overall}</div>
@@ -1107,11 +1141,119 @@ function MemberCard({
           <span title="Morale">☺ {member.morale}</span>
           <span title="Weekly salary">◈ {formatCr(member.salary)}/wk</span>
         </div>
-        <button type="button" className="small-btn" onClick={onTrain} disabled={busy || alreadyTrained}>
-          {alreadyTrained ? 'Trained this week' : busy ? 'Training…' : 'Train'}
-        </button>
+        <div className="member-actions">
+          <button type="button" className="small-btn style-btn" onClick={onStyle} disabled={busy}>
+            Style
+          </button>
+          <button type="button" className="small-btn" onClick={onTrain} disabled={busy || alreadyTrained}>
+            {alreadyTrained ? 'Trained this week' : busy ? 'Training…' : 'Train'}
+          </button>
+        </div>
       </div>
     </article>
+  );
+}
+
+function WardrobeModal({
+  member,
+  company,
+  onClose,
+  onStyle,
+  busy,
+}: {
+  member: MemberView;
+  company: CompanyView;
+  onClose: () => void;
+  onStyle: (outfitId: OutfitId) => Promise<void>;
+  busy: boolean;
+}) {
+  const [selectedId, setSelectedId] = useState<OutfitId>(member.outfitId);
+  const selected = getOutfitDefinition(selectedId);
+  const owned = company.ownedOutfitIds.includes(selectedId);
+  const equipped = member.outfitId === selectedId;
+  const canAfford = company.cash >= selected.price;
+  const canWear = owned || canAfford;
+
+  return (
+    <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <div className="modal-card wardrobe-modal" role="dialog" aria-modal="true" aria-labelledby="wardrobe-title">
+        <button type="button" className="modal-close" onClick={onClose} aria-label="Close">×</button>
+        <div className="panel-kicker">STYLE LOUNGE</div>
+        <h2 id="wardrobe-title">Style {member.name}</h2>
+        <p className="muted">
+          Unlock an outfit for your label for <strong>{formatCr(BALANCE.style.outfitPrice)}</strong>,
+          then switch any idol into owned looks for free.
+        </p>
+
+        <div className="wardrobe-layout">
+          <section className="wardrobe-preview">
+            <div
+              className="wardrobe-stage"
+              style={{
+                background: `radial-gradient(circle at 50% 20%, ${selected.accent}66, transparent 60%), linear-gradient(180deg, #fffefa, #f0ecdF)`,
+              }}
+            >
+              <OutfitAvatar member={member} outfitId={selectedId} size="lg" />
+              {equipped && <span className="equipped-badge">WEARING</span>}
+            </div>
+            <div className="wardrobe-info">
+              <div>
+                <span>SELECTED LOOK</span>
+                <h3>{selected.name}</h3>
+              </div>
+              <strong className={owned ? 'owned-price' : ''}>
+                {owned ? 'OWNED' : formatCr(selected.price)}
+              </strong>
+            </div>
+            <p>{selected.description}</p>
+            <div className="wardrobe-cash">
+              <span>Label cash</span>
+              <strong>{formatCr(company.cash)}</strong>
+            </div>
+            <button
+              type="button"
+              className="primary-btn big"
+              disabled={busy || equipped || !canWear}
+              onClick={() => void onStyle(selectedId)}
+            >
+              {busy
+                ? 'Styling…'
+                : equipped
+                  ? 'Currently wearing'
+                  : !canWear
+                    ? `Need ${formatCr(selected.price - company.cash)} more`
+                    : owned
+                      ? `Wear ${selected.name}`
+                      : `Unlock & wear · ${formatCr(selected.price)}`}
+            </button>
+          </section>
+
+          <section className="outfit-catalog">
+            {OUTFIT_CATALOG.map((outfit) => {
+              const isOwned = company.ownedOutfitIds.includes(outfit.id);
+              const isEquipped = member.outfitId === outfit.id;
+              return (
+                <button
+                  type="button"
+                  key={outfit.id}
+                  className={`outfit-option ${selectedId === outfit.id ? 'selected' : ''} ${isEquipped ? 'equipped' : ''}`}
+                  onClick={() => setSelectedId(outfit.id)}
+                >
+                  <div className="outfit-option-art">
+                    <OutfitAvatar member={member} outfitId={outfit.id} size="sm" />
+                  </div>
+                  <div className="outfit-option-copy">
+                    <strong>{outfit.name}</strong>
+                    <span>{isEquipped ? 'Wearing now' : isOwned ? 'Owned' : formatCr(outfit.price)}</span>
+                  </div>
+                  {isEquipped ? <i className="outfit-mark">✓</i> : !isOwned && <i className="outfit-lock">◈</i>}
+                </button>
+              );
+            })}
+          </section>
+        </div>
+      </div>
+    </div>
   );
 }
 

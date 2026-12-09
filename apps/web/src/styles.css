@@ -3110,6 +3110,290 @@ select:focus {
   }
 }
 
+/* ---------- Idol styling ---------- */
+
+.outfit-avatar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  border: 1.5px solid var(--ink);
+  border-radius: 11px;
+  background:
+    radial-gradient(circle at 50% 22%, rgba(255, 77, 141, 0.13), transparent 60%),
+    var(--paper);
+}
+
+.outfit-avatar svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.outfit-sm {
+  width: 52px;
+  height: 91px;
+}
+
+.outfit-md {
+  width: 90px;
+  height: 157px;
+}
+
+.outfit-lg {
+  width: 185px;
+  height: 320px;
+  border: 0;
+  background: transparent;
+}
+
+.member-actions {
+  display: flex;
+  gap: 0.35rem;
+  flex: 0 0 auto;
+}
+
+.style-btn {
+  background: var(--violet-soft);
+}
+
+.trait.outfit-chip {
+  background: var(--pink-soft);
+  border-color: rgba(255, 77, 141, 0.5);
+}
+
+.wardrobe-modal {
+  width: min(900px, 100%);
+}
+
+.wardrobe-layout {
+  display: grid;
+  grid-template-columns: 0.8fr 1.2fr;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.wardrobe-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+  padding: 0.75rem;
+}
+
+.wardrobe-stage {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  min-height: 330px;
+  border-radius: 10px;
+  border: 1px solid rgba(23, 20, 47, 0.15);
+  overflow: hidden;
+}
+
+.equipped-badge {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  background: var(--ink);
+  color: var(--mint);
+  font-family: "Courier New", monospace;
+  font-size: 0.52rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  border-radius: 99px;
+  padding: 0.2rem 0.4rem;
+}
+
+.wardrobe-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.wardrobe-info > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+}
+
+.wardrobe-info span {
+  font-family: "Courier New", monospace;
+  font-size: 0.52rem;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+}
+
+.wardrobe-info h3 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.wardrobe-info > strong {
+  font-size: 0.8rem;
+  color: #007e61;
+  white-space: nowrap;
+}
+
+.wardrobe-info > strong.owned-price {
+  font-family: "Courier New", monospace;
+  font-size: 0.62rem;
+  color: var(--violet);
+}
+
+.wardrobe-preview > p {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.wardrobe-cash {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.65rem;
+  border-top: 1px dashed rgba(23, 20, 47, 0.2);
+  padding-top: 0.45rem;
+  color: var(--ink-soft);
+}
+
+.wardrobe-cash strong {
+  color: var(--ink);
+}
+
+.wardrobe-preview .primary-btn.big {
+  margin-top: auto;
+  font-size: 0.78rem;
+}
+
+.outfit-catalog {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+  align-content: start;
+  max-height: 32rem;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.outfit-option {
+  display: grid;
+  grid-template-columns: 2.7rem 1fr auto;
+  gap: 0.45rem;
+  align-items: center;
+  text-align: left;
+  border: 1.5px solid rgba(23, 20, 47, 0.18);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 0.35rem;
+  min-height: 4.9rem;
+}
+
+.outfit-option:hover {
+  border-color: var(--ink);
+}
+
+.outfit-option.selected {
+  border-color: var(--ink);
+  box-shadow: 2px 2px 0 var(--violet);
+  background: var(--violet-soft);
+}
+
+.outfit-option.equipped {
+  background: var(--mint-soft);
+}
+
+.outfit-option-art {
+  width: 2.6rem;
+  height: 4.3rem;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid rgba(23, 20, 47, 0.18);
+  background: var(--white);
+}
+
+.outfit-option-art .outfit-avatar {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.outfit-option-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.outfit-option-copy strong {
+  font-size: 0.64rem;
+  line-height: 1.2;
+}
+
+.outfit-option-copy span {
+  font-size: 0.56rem;
+  color: var(--ink-soft);
+}
+
+.outfit-mark {
+  color: #007e61;
+  font-size: 0.8rem;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.outfit-lock {
+  color: var(--ink-soft);
+  font-size: 0.66rem;
+  font-style: normal;
+}
+
+@media (max-width: 800px) {
+  .wardrobe-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .outfit-catalog {
+    max-height: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .outfit-catalog {
+    grid-template-columns: 1fr;
+  }
+
+  .member-identity {
+    grid-template-columns: auto 1fr;
+  }
+
+  .member-identity .overall-badge {
+    grid-column: 2;
+    justify-self: end;
+    margin-top: -2.9rem;
+  }
+
+  .member-footer {
+    flex-direction: column;
+  }
+
+  .member-actions {
+    width: 100%;
+  }
+
+  .member-actions .small-btn {
+    flex: 1;
+  }
+}
+
 /* ---------- Modal ---------- */
 
 .modal-backdrop {

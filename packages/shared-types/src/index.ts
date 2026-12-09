@@ -21,6 +21,20 @@ export type Concept = (typeof CONCEPTS)[number];
 export const PROGRAMS = ['VOCAL', 'DANCE', 'RAP', 'VISUAL', 'CHARISMA'] as const;
 export type Program = (typeof PROGRAMS)[number];
 
+export const OUTFIT_IDS = [
+  'BASIC',
+  'PREPPY',
+  'CYBER',
+  'ROYAL',
+  'CAMPUS',
+  'NOIR',
+  'PASTEL',
+  'DENIM',
+  'PUNK',
+  'ICE',
+] as const;
+export type OutfitId = (typeof OUTFIT_IDS)[number];
+
 export const RELEASE_TYPES = ['SINGLE', 'ALBUM'] as const;
 export type ReleaseType = (typeof RELEASE_TYPES)[number];
 
@@ -79,6 +93,7 @@ export interface MemberView {
   salary: number;
   groupId: string | null;
   lastTrainedWeek: number;
+  outfitId: OutfitId;
 }
 
 export interface GroupView {
@@ -165,6 +180,7 @@ export interface CompanyView {
   releases: ReleaseView[];
   brandDeals: BrandDealView[];
   scheduleEvents: ScheduleEventView[];
+  ownedOutfitIds: OutfitId[];
 }
 
 export interface GroupCreateInput {

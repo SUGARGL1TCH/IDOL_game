@@ -6,6 +6,7 @@ import type {
   CompanyCreateInput,
   GameStateView,
   GroupCreateInput,
+  OutfitId,
   PerformanceVenue,
   Program,
   PublicWorldView,
@@ -41,6 +42,7 @@ interface GameStore {
   createCompany: (input: CompanyCreateInput) => Promise<void>;
   hire: () => Promise<void>;
   train: (memberId: string, program: Program) => Promise<void>;
+  styleMember: (memberId: string, outfitId: OutfitId) => Promise<void>;
   createGroup: (input: GroupCreateInput) => Promise<void>;
   produceRelease: (input: ReleaseInput) => Promise<void>;
   promote: (groupId: string, spend: number) => Promise<void>;
@@ -251,6 +253,17 @@ export const useGameStore = create<GameStore>((set) => ({
           body: JSON.stringify({ memberId, program }),
         }),
       `train:${memberId}`,
+    ),
+
+  styleMember: (memberId, outfitId) =>
+    run(
+      set,
+      () =>
+        apiRequest<GameStateView>('/api/style', {
+          method: 'POST',
+          body: JSON.stringify({ memberId, outfitId }),
+        }),
+      `style:${memberId}`,
     ),
 
   createGroup: (input) =>

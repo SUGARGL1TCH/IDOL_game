@@ -31,9 +31,12 @@ import {
   generateBrandOffers,
   generateCandidatePool,
   generateMarketTrend,
+  getOutfitDefinition,
   getProducerTier,
   getTrainingQuote,
   groupImage,
+  isOutfitId,
+  outfitPrice,
   isAwardAnnouncementWeek,
   isAwardCeremonyWeek,
   planAutoFanMeetings,
@@ -563,6 +566,51 @@ export class GameService {
         context,
         'training',
         `${member.name} trained ${statLabel(statField)} +${result.gain} for ${result.cost.toLocaleString()} Cr.`,
+      );
+    });
+    return this.getState(userId);
+  }
+
+  async styleMember(userId: string, memberId: string, outfitId: string): Promise<GameStateView> {
+    await this.mutate(userId, async (tx, context) => {
+      const company = context.company;
+      this.assertPlayable(company);
+      if (!isOutfitId(outfitId)) {
+        throw new GameError('INVALID_OUTFIT', 'That outfit does not exist.');
+      }
+      const member = company.members.find((item) => item.id === memberId);
+      if (!member) throw new GameError('MEMBER_NOT_FOUND', 'Member not found.');
+      const outfit = getOutfitDefinition(outfitId);
+      const alreadyOwned = company.ownedOutfits.some((item) => item.outfitId === outfitId);
+      const price = outfitPrice(outfitId);
+
+      if (!alreadyOwned && price > 0) {
+        if (company.cash < price) {
+          throw new GameError(
+            'INSUFFICIENT_FUNDS',
+            `${outfit.name} costs ${price.toLocaleString()} Cr but the label only has ${company.cash.toLocaleString()} Cr.`,
+          );
+        }
+        await tx.companyOutfit.create({
+          data: { companyId: company.id, outfitId },
+        });
+        await tx.company.update({
+          where: { id: company.id },
+          data: { cash: company.cash - price },
+        });
+      }
+
+      await tx.member.update({
+        where: { id: member.id },
+        data: { outfitId },
+      });
+      await this.log(
+        tx,
+        context,
+        'style',
+        !alreadyOwned && price > 0
+          ? `${member.name} was styled in ${outfit.name} for ${price.toLocaleString()} Cr.`
+          : `${member.name} changed into ${outfit.name}.`,
       );
     });
     return this.getState(userId);

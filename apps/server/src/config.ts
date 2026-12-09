@@ -1,6 +1,6 @@
 import './env';
 
-export const SERVER_VERSION = '1.0.1';
+export const SERVER_VERSION = '1.1.0';
 
 export const config = {
   port: Number(process.env.PORT ?? 8080),

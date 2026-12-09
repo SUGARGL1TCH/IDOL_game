@@ -15,6 +15,7 @@ import {
   DIFFICULTIES,
   FOCUSES,
   GENRES,
+  OUTFIT_IDS,
   PERFORMANCE_VENUES,
   PROGRAMS,
   RELEASE_TYPES,
@@ -52,6 +53,11 @@ const companyInput = z.object({
 const trainInput = z.object({
   memberId: z.string().min(1),
   program: z.enum(PROGRAMS),
+});
+
+const styleInput = z.object({
+  memberId: z.string().min(1),
+  outfitId: z.enum(OUTFIT_IDS),
 });
 
 const groupInput = z.object({
@@ -313,6 +319,11 @@ export async function buildServer() {
   app.post('/api/train', { preHandler: requireAuth }, async (request) => {
     const input = trainInput.parse(request.body);
     return gameService.train(currentUserId(request), input.memberId, input.program);
+  });
+
+  app.post('/api/style', { preHandler: requireAuth }, async (request) => {
+    const input = styleInput.parse(request.body);
+    return gameService.styleMember(currentUserId(request), input.memberId, input.outfitId);
   });
 
   app.post('/api/groups', { preHandler: requireAuth }, async (request) => {

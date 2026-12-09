@@ -5,7 +5,7 @@
  */
 
 export const BALANCE = {
-  version: '1.0.1',
+  version: '1.1.0',
   currency: 'Cr',
 
   worlds: {
@@ -134,6 +134,72 @@ export const BALANCE = {
     traitCap: 0.35,
     moraleOnTrain: 1,
     moraleOnExhaustion: -3,
+  },
+
+  style: {
+    outfitPrice: 7_000,
+    outfits: {
+      BASIC: {
+        name: 'Studio Basics',
+        description: 'Plain white tee, soft grey joggers and everyday sneakers. Everyone starts here.',
+        accent: '#d9d7d2',
+        secondary: '#8b8798',
+      },
+      PREPPY: {
+        name: 'Academy Plaid',
+        description: 'Pleated forest plaid, crisp blouse, loose tie and chunky black boots.',
+        accent: '#2f6b4b',
+        secondary: '#f5f1e7',
+      },
+      CYBER: {
+        name: 'Neon Circuit',
+        description: 'Iridescent purple crop top, utility straps and holographic platform boots.',
+        accent: '#8b7cff',
+        secondary: '#dcd7ff',
+      },
+      ROYAL: {
+        name: 'Blue Valentine',
+        description: 'Powder-blue cami dress with silver hardware and chrome boots.',
+        accent: '#8fb8e8',
+        secondary: '#f4f7ff',
+      },
+      CAMPUS: {
+        name: 'Campus Crush',
+        description: 'Navy blazer, pleated skirt, headphones and crisp sneakers.',
+        accent: '#28364f',
+        secondary: '#e9edf5',
+      },
+      NOIR: {
+        name: 'Noir Riot',
+        description: 'Black leather, fishnets, chokers and blood-red accent hardware.',
+        accent: '#211b25',
+        secondary: '#c22d4a',
+      },
+      PASTEL: {
+        name: 'Pastel Signal',
+        description: 'Pink cropped jacket, ruffled skirt and soft-white platform boots.',
+        accent: '#f4a7c3',
+        secondary: '#fff3f8',
+      },
+      DENIM: {
+        name: 'Denim Daze',
+        description: 'Ice-wash denim corset, low-rise skirt and chunky boots.',
+        accent: '#7ea6c9',
+        secondary: '#e8f1f8',
+      },
+      PUNK: {
+        name: 'Tomboy Rebel',
+        description: 'Black crop top, cargos, wallet chain and buckle-heavy boots.',
+        accent: '#3b3940',
+        secondary: '#9b9aa2',
+      },
+      ICE: {
+        name: 'Ice Bloom',
+        description: 'Layered silver-white ruffles with crystalline boots and chrome details.',
+        accent: '#c7d6e8',
+        secondary: '#ffffff',
+      },
+    },
   },
 
   group: {

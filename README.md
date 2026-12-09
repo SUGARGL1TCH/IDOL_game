@@ -1,6 +1,6 @@
 # Label Tycoon
 
-**v1.0.1 — SQLite Local Build**
+**v1.1 — Idol Styling**
 
 A browser-playable, multiplayer-ready entertainment-company management game. Found a label,
 sign and train artists, form groups, release music, promote, perform, plan an eight-week
@@ -95,7 +95,13 @@ The seed is idempotent and safe to run repeatedly.
 - **Multiplayer:** public/private worlds, invite codes, shared tick cooldown, fog of war and
   live Socket.IO updates. Realtime is in-process (intended for one app instance).
 - **Persistence:** everything is stored in SQLite; saves survive restarts.
-- **Presentation:** animated canvas scenes, procedural sound, tooltips and a five-step guide.
+- **Idol styling:** every artist starts in plain **Studio Basics**. Unlock any of 10 original
+  vector outfits for **7,000 Cr** (company-wide unlock), then switch any idol between owned
+  looks for free. Outfits are fully persisted and server-validated.
+  - Academy Plaid · Neon Circuit · Blue Valentine · Campus Crush · Noir Riot
+  - Pastel Signal · Denim Daze · Tomboy Rebel · Ice Bloom
+- **Presentation:** animated canvas scenes, original SVG chibi outfits inspired by
+  K-pop/Y2K fashion, procedural sound, tooltips and a five-step guide.
 
 ### Core rules
 
@@ -104,6 +110,7 @@ The seed is idempotent and safe to run repeatedly.
 - Weekly upkeep = salaries + 3,500 Cr facilities.
 - Bankruptcy after two consecutive weeks below 0 Cr.
 - One major event + one rehearsal per group per week.
+- Outfit unlock: 7,000 Cr per look, company-wide; starter outfit free.
 - Award score: `quality*0.4 + fandom*0.25 + hype*0.2 + reputation*0.15 + trendBonus - sabotagePenalty`.
 - Shared worlds tick once per real hour when 2+ humans are present; solo worlds advance freely.
 
@@ -184,8 +191,9 @@ npm run build
 
 ```
 apps/web                 React + Vite client, Socket.IO client, canvas scenes
+  src/components/OutfitAvatar.tsx  Original vector chibi outfit renderer
 apps/server              Fastify API + static web serving
-  prisma/schema.prisma   SQLite schema
+  prisma/schema.prisma   SQLite schema, including CompanyOutfit unlocks
   prisma/migrations/     SQLite migration
   prisma/seed.ts         Demo + rival seed
   src/services/          Authoritative game service + AI setup
@@ -230,6 +238,7 @@ docker-compose.https.yml Optional Caddy TLS edge
 | GET | `/api/state` | player state, rivals, market, awards, log |
 | POST | `/api/company` | found a company |
 | POST | `/api/hire` / `train` | roster actions |
+| POST | `/api/style` | unlock/equip an outfit |
 | POST | `/api/groups` / `releases` | formation and production |
 | POST | `/api/promote` / `performances` / `brand-deals` | promotion |
 | GET | `/api/brand-offers?groupId=` | weekly offers |
@@ -252,6 +261,6 @@ Every milestone is a playable browser build and a git tag:
 `v0.4` Schedule Manager · `v0.5` Awards Season · `v0.6` Persistence & Rival AI ·
 `v0.7` Multiplayer Worlds · `v0.8` Market Trends & Balance ·
 `v0.9` Polish & 2D Presentation · `v1.0` Public Web Build ·
-**`v1.0.1` SQLite Local Build**
+`v1.0.1` SQLite Local Build · **`v1.1` Idol Styling**
 
 See [CHANGELOG.md](./CHANGELOG.md).
