@@ -223,7 +223,7 @@ function AuthScreen() {
           <span>◈ Live WebSocket updates</span>
         </div>
         <div className="version-stamp">
-          <span className="live-dot" /> v1.1 · Idol Styling
+          <span className="live-dot" /> v1.2 · Pixel Idols
         </div>
       </section>
 
@@ -535,7 +535,7 @@ function CompanyCreation() {
           ))}
         </ol>
         <div className="version-stamp">
-          <span className="live-dot" /> v1.1 · Idol Styling
+          <span className="live-dot" /> v1.2 · Pixel Idols
         </div>
       </section>
 
@@ -776,7 +776,7 @@ function Dashboard({ company }: { company: CompanyView }) {
           >
             Awards
           </button>
-          <span className="view-tabs-note">v1.1 · Idol Styling</span>
+          <span className="view-tabs-note">v1.2 · Pixel Idols</span>
         </nav>
 
         <SceneCanvas scene={scene} />

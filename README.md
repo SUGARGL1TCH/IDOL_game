@@ -1,6 +1,6 @@
 # Label Tycoon
 
-**v1.1 — Idol Styling**
+**v1.2 — Pixel Idols**
 
 A browser-playable, multiplayer-ready entertainment-company management game. Found a label,
 sign and train artists, form groups, release music, promote, perform, plan an eight-week
@@ -96,12 +96,13 @@ The seed is idempotent and safe to run repeatedly.
   live Socket.IO updates. Realtime is in-process (intended for one app instance).
 - **Persistence:** everything is stored in SQLite; saves survive restarts.
 - **Idol styling:** every artist starts in plain **Studio Basics**. Unlock any of 10 original
-  vector outfits for **7,000 Cr** (company-wide unlock), then switch any idol between owned
+  outfits for **7,000 Cr** (company-wide unlock), then switch any idol between owned
   looks for free. Outfits are fully persisted and server-validated.
   - Academy Plaid · Neon Circuit · Blue Valentine · Campus Crush · Noir Riot
   - Pastel Signal · Denim Daze · Tomboy Rebel · Ice Bloom
-- **Presentation:** animated canvas scenes, original SVG chibi outfits inspired by
-  K-pop/Y2K fashion, procedural sound, tooltips and a five-step guide.
+- **Presentation:** animated canvas scenes, procedural **pixel-art idol avatars** with
+  detailed faces, six hairstyles, layered shading, outfit-specific textiles and
+  K-pop/Y2K stage styling, procedural sound, tooltips and a five-step guide.
 
 ### Core rules
 
@@ -191,7 +192,7 @@ npm run build
 
 ```
 apps/web                 React + Vite client, Socket.IO client, canvas scenes
-  src/components/OutfitAvatar.tsx  Original vector chibi outfit renderer
+  src/components/OutfitAvatar.tsx  Procedural 160×300 pixel-art idol renderer
 apps/server              Fastify API + static web serving
   prisma/schema.prisma   SQLite schema, including CompanyOutfit unlocks
   prisma/migrations/     SQLite migration
@@ -261,6 +262,6 @@ Every milestone is a playable browser build and a git tag:
 `v0.4` Schedule Manager · `v0.5` Awards Season · `v0.6` Persistence & Rival AI ·
 `v0.7` Multiplayer Worlds · `v0.8` Market Trends & Balance ·
 `v0.9` Polish & 2D Presentation · `v1.0` Public Web Build ·
-`v1.0.1` SQLite Local Build · **`v1.1` Idol Styling**
+`v1.0.1` SQLite Local Build · **`v1.2` Pixel Idols**
 
 See [CHANGELOG.md](./CHANGELOG.md).

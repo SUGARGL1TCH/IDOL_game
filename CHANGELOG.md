@@ -2,6 +2,22 @@
 
 All notable changes to Label Tycoon are documented here. Each playable release is tagged.
 
+## [v1.2] — 2026-12-11 — “Pixel Idols”
+
+### Changed
+- Rebuilt every idol avatar from chibi vector sprites into tall **160×300 pixel-art idols**
+  with fashion-illustration proportions, long legs, shaped calves and defined waists.
+- New face renderer: large doe eyes with layered irises and wet highlights, straight brows,
+  glass-skin shading, soft blush, cupid's-bow lips and individual facial variation per idol.
+- Six procedural hairstyles (long straight, long wavy, high ponytail, double buns,
+  half-up bun and bob) with multi-tone shine, strand texture, bangs and face-framing locks.
+- Outfit-specific tailoring and textiles: satin sheen, corset boning, pleated and plaid
+  skirts, denim stitching, fishnets, ribbed knits, military trim, platform boots and more.
+- **Blue Valentine** recreated as a periwinkle slip dress with a white satin bandeau,
+  corset bodice, pleated mini skirt, silver knee boots, choker and jewelry.
+- Larger wardrobe previews (198×371) and higher-resolution roster thumbnails.
+- Version stamps move to v1.2.
+
 ## [v1.1] — 2026-12-09 — “Idol Styling”
 
 ### Added

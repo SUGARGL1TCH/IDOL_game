@@ -3125,25 +3125,33 @@ select:focus {
     var(--paper);
 }
 
-.outfit-avatar svg {
+.outfit-avatar svg,
+.outfit-avatar canvas {
   width: 100%;
   height: 100%;
   display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.pixel-outfit {
+  image-rendering: pixelated;
+  shape-rendering: crispEdges;
 }
 
 .outfit-sm {
-  width: 52px;
-  height: 91px;
+  width: 48px;
+  height: 90px;
 }
 
 .outfit-md {
-  width: 90px;
-  height: 157px;
+  width: 88px;
+  height: 165px;
 }
 
 .outfit-lg {
-  width: 185px;
-  height: 320px;
+  width: 198px;
+  height: 371px;
   border: 0;
   background: transparent;
 }
